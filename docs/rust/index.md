@@ -39,7 +39,7 @@ Rust 不是凭空发明了一堆古怪语法，而是拿过去四十年系统编
 |---|---|---|---|
 | **1. 工具链** | [1.1 工具链与 Cargo](/rust/01-toolchain/01-cargo-and-editions) | Ch 1 | 已发布 |
 | **2. 通用概念** | [2.1 变量与控制流](/rust/02-concepts/01-basics) | Ch 3 | 已发布 |
-| **3. 复合类型与抽象** | [3.1 结构体与方法](/rust/03-types-and-traits/01-structs) · [3.2 枚举与匹配](/rust/03-types-and-traits/02-enums) · 3.3 集合与字符串 · 3.4 泛型与 Trait | Ch 5, 6, 8, 10.1–10.2 | 3.1–3.2 已发布 |
+| **3. 复合类型与抽象** | [3.1 结构体与方法](/rust/03-types-and-traits/01-structs) · [3.2 枚举与匹配](/rust/03-types-and-traits/02-enums) · [3.3 集合与字符串](/rust/03-types-and-traits/03-collections) · 3.4 泛型与 Trait | Ch 5, 6, 8, 10.1–10.2 | 3.1–3.3 已发布 |
 | **4. 内存管理** | 4.1 所有权与 Drop · 4.2 借用与切片 · 4.3 智能指针 · 4.4 生命周期 | Ch 4, 15, 10.3 | 待写 |
 | **5. 多线程** | 5.1 多线程并发 | Ch 16 | 待写 |
 | **6. 异步** | 6.1 Future 与 Pin · 6.2 异步运行时 | Ch 17 | 待写 |
