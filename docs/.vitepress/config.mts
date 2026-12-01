@@ -26,7 +26,8 @@ export default defineConfig({
           collapsed: false,
           items: [
             { text: '0.1 心智模型', link: '/pl/00-mindset/01-pl-coordinate-system' },
-            { text: '0.2 尾延迟', link: '/pl/00-mindset/02-p99-latency-and-architecture' }
+            { text: '0.2 尾延迟', link: '/pl/00-mindset/02-p99-latency-and-architecture' },
+            { text: '0.3 编译器与 LLVM', link: '/pl/00-mindset/03-compiler-pipeline-and-llvm' }
           ]
         },
         {

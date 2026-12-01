@@ -26,7 +26,7 @@ Rust 同时做对了三件事，缺一不可：
 1. **编译单元硬隔离（Crate 边界，无文本 `#include`）**
    每个 crate 独立调用 `rustc --edition=XXXX` 编译，对外只交付编译后的元数据（`.rmeta`）与目标文件，绝不把源码文本拼进下游。你的 crate 用 2024，依赖的库用 2015，两者**各走各的前端解析器**，互不干扰。
 2. **前端降级到统一中端（HIR / MIR 同构）**
-   Edition 的差异完全在编译器**前端**（词法、语法解析、名称解析、局部语法糖与临时值作用域）消化完毕；进入中端 IR（HIR → MIR → LLVM IR）后，不同 Edition 生成的是**完全同构的类型系统、内存布局与 ABI**。
+   Edition 的差异完全在编译器**前端**（词法、语法解析、名称解析、局部语法糖与临时值作用域）消化完毕；进入中端 IR（HIR → MIR → LLVM IR）后，不同 Edition 生成的是**完全同构的类型系统、内存布局与 ABI**（编译器前中后端管线与 LLVM 详解见 [PL 0.3 编译器与 LLVM](/pl/00-mindset/03-compiler-pipeline-and-llvm)）。
    - *跨 crate 宏的细节*：`macro_rules!` 展开时，每个 token 的 `Span` 携带源 crate 的 Edition 标记（Edition Hygiene）。因此 2015 crate 的宏展开出叫 `gen` 的标识符，塞进 2024 crate 里依然合法，不会撞上 2024 新增的 `gen` 关键字。
 3. **反向红线：严禁 Edition 改动共享契约**
    光有“编译到统一中端”还不够——Rust 严格限制 **Edition 只能改表层语法与局部降级规则，禁止改动类型系统核心、标准库基础类型语义或跨 crate ABI**。
