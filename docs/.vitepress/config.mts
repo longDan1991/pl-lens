@@ -159,9 +159,10 @@ export default defineConfig({
         },
         {
           text: '附录',
-          collapsed: true,
+          collapsed: false,
           items: [
-            { text: '附录 速查表', link: '/rust/appendix/01-reference' }
+            { text: '附录 1 速查表', link: '/rust/appendix/01-reference' },
+            { text: '附录 2 Rust 版本治理', link: '/rust/appendix/02-version-governance' }
           ]
         }
       ],
