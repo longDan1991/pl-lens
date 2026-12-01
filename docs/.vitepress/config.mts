@@ -104,7 +104,7 @@ export default defineConfig({
         },
         {
           text: '3. 复合类型与抽象',
-          collapsed: true,
+          collapsed: false,
           items: [
             { text: '3.1 结构体与方法', link: '/rust/03-types-and-traits/01-structs' },
             { text: '3.2 枚举与匹配', link: '/rust/03-types-and-traits/02-enums' },
