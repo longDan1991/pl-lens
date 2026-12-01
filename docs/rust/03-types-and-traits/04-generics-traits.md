@@ -1,0 +1,186 @@
+# 3.4 泛型与 Trait
+
+> **对应原书**：Ch 10.1（Generic Data Types）、Ch 10.2（Traits）、Appendix C（Derivable Traits）
+
+**核心结论**：泛型解决「代码复用」，Trait 解决「行为抽象与约束」。与 `enum`（封闭变体、按操作切分）互补，Trait 承担的是**开放扩展（按类型切分）**；在编译期通过**单态化（Monomorphization）**展开为具体类型代码，实现零运行期抽象成本。
+
+---
+
+## 一、设计哲学：组合优于继承与零成本抽象
+
+1. **二维矩阵的另一半（Expression Problem）**：`3.2` 的 `enum + match` 适合变体封闭的场景；当你需要**开放扩展**——允许未来或下游库不断接入未知新类型，且不修改既有逻辑时，就用 **Trait**。
+2. **数据与行为彻底解耦**：Trait 不携带字段，只约定能力。你可以为标准库类型实现自己定义的 Trait，也可以为自定义类型实现标准库 Trait，无需任何继承层级。
+3. **零成本抽象（单态化）**：Rust 的泛型不是运行期类型擦除（装箱/查表），而是在编译期把泛型代码按实际用到的具体类型复制展开——高层泛型写法最终编译出与手写具体类型完全等价的机器码。
+
+---
+
+## 二、泛型语法与单态化
+
+### 1. 函数、结构体、枚举与方法中的泛型
+
+泛型参数用尖括号 `<T>` 声明（惯例用大写短字母 `T`、`U`、`K`、`V`）：
+
+```rust
+// 1. 泛型函数（不加 Trait 约束时，函数体内几乎不能对 T 做任何具体操作）
+fn largest<T: PartialOrd>(list: &[T]) -> &T {
+    let mut max = &list[0];
+    for item in list {
+        if item > max {
+            max = item;
+        }
+    }
+    max
+}
+
+// 2. 泛型结构体：单参数要求两字段同类型；多参数允许异构
+struct Point<T, U> {
+    x: T,
+    y: U,
+}
+
+// 3. 泛型 impl 与具体类型特化
+impl<T, U> Point<T, U> {
+    // 方法也可以声明独立于结构体的泛型参数
+    fn mixup<V, W>(self, other: Point<V, W>) -> Point<T, W> {
+        Point { x: self.x, y: other.y }
+    }
+}
+
+// 只为 Point<f32, f32> 提供的方法，其他类型不可调用
+impl Point<f32, f32> {
+    fn distance_from_origin(&self) -> f32 {
+        (self.x.powi(2) + self.y.powi(2)).sqrt()
+    }
+}
+```
+
+> 注意区分两处尖括号：`impl<T>` 里的 `<T>` 是**声明**泛型参数，`Point<T>` 里的 `<T>` 是**使用**该参数。
+
+### 2. 单态化（Monomorphization）的收益与代价
+
+如果程序里分别用 `Option<i32>` 和 `Option<f64>`，编译器会在 MIR 阶段自动生成两份独立类型（概念上类似 `Option_i32` 和 `Option_f64`）及对应的函数机器码。
+
+- **收益**：无装箱、无虚表跳转、可被 LLVM 彻底内联优化，运行期性能零损耗。
+- **代价**：泛型实例化组合过多会导致**编译变慢**与**二进制体积膨胀（Code Bloat）**。若对包体或编译速度敏感，可在边界处改用动态分发 `dyn Trait`（详见 `7.2 OOP 与动态分发`）。
+
+---
+
+## 三、Trait 定义、默认实现与孤儿规则
+
+### 1. 定义、实现与作用域要求
+
+```rust
+pub trait Summary {
+    // 必需实现的方法
+    fn summarize_author(&self) -> String;
+
+    // 默认实现：可以直接调用同一 Trait 内的其他方法
+    fn summarize(&self) -> String {
+        format!("(Read more from {}...)", self.summarize_author())
+    }
+}
+
+pub struct Post {
+    pub author: String,
+    pub content: String,
+}
+
+impl Summary for Post {
+    fn summarize_author(&self) -> String {
+        format!("@{}", self.author)
+    }
+    // 未重写 summarize，自动沿用默认实现
+}
+```
+
+> **高频踩坑**：调用某个类型的 Trait 方法时，**必须把该 Trait 本身 `use` 引入当前作用域**，仅引入结构体类型是不够的。
+
+### 2. 一致性（Coherence）与孤儿规则（Orphan Rule）
+
+Rust 规定：只有当 **Trait** 或 **目标类型** 至少有一个定义在当前 crate 时，才允许写 `impl Trait for Type`。
+
+- ✅ 为本地结构体 `Post` 实现标准库 `Display`（类型在本地）。
+- ✅ 为标准库 `Vec<T>` 实现本地 Trait `Summary`（Trait 在本地）。
+- ❌ 在自己的 crate 里为标准库 `Vec<T>` 实现标准库 `Display`（两者都在外部，直接报错 `E0117`）。
+
+**为什么要有这条限制？** 如果允许任意第三方库给外部类型实现外部 Trait，当你的项目同时引入两个都给 `Vec<T>` 实现了 `Display` 的依赖时，编译器将无法决定调用哪一个，破坏全局一致性。
+
+**标准绕法（Newtype 模式）**：用单字段元组结构体把外部类型包一层变成“本地类型”，零运行期开销：
+
+```rust
+use std::fmt;
+
+struct Wrapper(Vec<String>); // 本地类型
+
+impl fmt::Display for Wrapper {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{}]", self.0.join(", "))
+    }
+}
+```
+
+---
+
+## 四、Trait Bound、`impl Trait` 与条件实现
+
+### 1. 参数位置：`impl Trait` vs 完整 Trait Bound
+
+```rust
+// 写法 A（语法糖）：允许 a 和 b 是实现了 Summary 的不同具体类型
+fn notify_any(a: &impl Summary, b: &impl Summary) {}
+
+// 写法 B（完整泛型）：强制 a 和 b 必须是完全相同的具体类型 T
+fn notify_same<T: Summary>(a: &T, b: &T) {}
+
+// 多重约束用 +，约束较多时用 where 子句提升可读性
+fn process<T, U>(t: &T, u: &U) -> i32
+where
+    T: Summary + Clone,
+    U: Clone + std::fmt::Debug,
+{
+    0
+}
+```
+
+### 2. 返回位置：`-> impl Trait` 的隐藏陷阱
+
+函数返回 `-> impl Summary` 表示“返回一个实现了 `Summary` 的某个不透明具体类型”，常用于隐藏极其冗长的闭包或迭代器类型。
+
+**硬限制**：即便返回签名写的是 `-> impl Summary`，函数体内也**只能返回单一具体类型**，不能在 `if/else` 里分别返回 `Post` 和 `Article`（因为编译期单态化需要唯一确定的返回大小）。确实需要返回多种类型时，必须改用 `Box<dyn Summary>`。
+
+### 3. 条件实现与 Blanket Implementation
+
+- **条件实现（Conditional `impl`）**：只在泛型参数满足特定 Trait 约束时，才赋予结构体额外方法：
+
+```rust
+impl<T: std::fmt::Display + PartialOrd> Pair<T> {
+    fn cmp_display(&self) { /* 只有可打印且可比较的 Pair 才有此方法 */ }
+}
+```
+
+- **覆盖实现（Blanket Implementation）**：为所有满足某约束的类型批量实现另一个 Trait。标准库大量使用这种写法，例如：
+
+```rust
+// 只要你实现了 Display，就自动白嫖 .to_string() 方法
+impl<T: fmt::Display> ToString for T { /* ... */ }
+```
+
+---
+
+## 五、高频标准库 Trait 速查
+
+- **调试与格式化**：`Debug`（`{:?}`，可派生）、`Display`（`{}`，面向用户需手写）。
+- **复制语义**：`Clone`（显式 `.clone()` 深拷贝）、`Copy`（按位浅拷贝标记 Trait，要求先实现 `Clone` 且不能有 `Drop`）。
+- **相等与排序**：`PartialEq` / `Eq`（`f64` 因 `NaN != NaN` 只实现 `PartialEq`）、`PartialOrd` / `Ord`、`Hash`（作为 `HashMap` 键需 `Eq + Hash`）。
+- **默认值**：`Default`（`T::default()`，配合 `#[derive(Default)]` 或结构体更新语法 `..Default::default()` 极好用）。
+- **类型转换**：`From<T>` / `Into<U>`（无损转换，实现 `From` 会通过 Blanket Impl 自动获得 `Into`）、`TryFrom<T>` / `TryInto<U>`（可能失败的转换，见 `2.1`）。
+- **借用视图**：`AsRef<T>`（低成本引用转换，如函数参数 `p: impl AsRef<Path>` 同时接 `&str`/`String`/`PathBuf`）、`Borrow<T>`（保证哈希与相等语义一致，正是 `HashMap<String, V>::get("key")` 能直接用 `&str` 查询的幕后机制）。
+
+---
+
+## 六、高频编译报错速查
+
+- **`E0369` / `E0277`（泛型参数不支持某运算或方法）**：泛型函数体内用了 `>`、`+` 或 `{:?}` 但未声明约束 → 在 `<T: ...>` 或 `where` 中补齐对应 Trait（如 `PartialOrd`、`Debug`）。
+- **`E0599`（找不到方法，提示 Trait 未引入）**：类型确实实现了该 Trait，但当前文件没 `use` 该 Trait → 补上 `use path::ToTrait;`。
+- **`E0117`（违反孤儿规则）**：试图为外部类型实现外部 Trait → 用 Newtype 元组结构体包裹后再实现。
+- **`E0308`（`-> impl Trait` 分支返回不同类型）**：`if/else` 返回了两种实现了同一 Trait 的不同结构体 → 统一返回类型、用 `enum` 包装，或改为 `Box<dyn Trait>`。

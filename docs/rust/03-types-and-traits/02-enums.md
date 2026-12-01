@@ -40,15 +40,32 @@ enum Message {
 }
 
 impl Message {
-    fn call(&self) {
-        // 通过 match self 分派行为
+    fn handle(&self) {
+        match self {
+            Message::Quit => println!("退出"),
+            // 具名字段变体：按字段名解构（与声明顺序无关）
+            Message::Move { x, y } => println!("移动到 ({x}, {y})"),
+            // 单值 / 多值元组变体：按位置依次绑定
+            Message::Write(text) => println!("文本: {text}"),
+            Message::ChangeColor(r, g, b) => println!("RGB({r}, {g}, {b})"),
+        }
     }
 }
 ```
 
 > 每个元组变体名同时也是一个**构造函数**：`Message::Write` 本身可以直接当作 `fn(String) -> Message` 传给高阶函数。
 
-### 2. 内存布局与 Niche（空位）优化
+### 2. 为什么要给枚举写 `impl`？（封闭继承的零成本替代）
+
+在传统语言里，`enum` 只是带名字的整数常量；但在 Rust 里，`enum + impl` 本质上是**“封闭类继承体系（1 个基类 + 固定几个子类）”的零成本替代品**：
+
+- **把散落的 `match` 收口为方法**：标准库 `Option<T>` 的 `.unwrap_or()` / `.map()` 就是写在 `impl<T> Option<T>` 里的方法；业务里的状态机（`OrderState::can_cancel()`）、AST 求值（`Expr::eval()`）、错误策略（`AppError::http_status()`）同理——数据布局留在栈上，无堆分配、无虚表跳转。
+- **高频解构技巧**：可用 `..` 或 `_` 忽略不关心的字段（如 `Message::Move { x, .. }`、`Message::ChangeColor(r, ..)`）；在 `&self` 方法中 `match self` 会自动借用内部字段而不会 Move。
+- **选型边界（Expression Problem）**：
+  - **变体集合封闭已知、经常新增操作**（状态机、协议指令、AST、领域错误）→ 用 **`enum + impl + match`**（按操作“按列切分”，新增变体时有编译期穷尽保护）。
+  - **变体集合开放、需要外部不断接入未知类型**（插件系统、抽象存储引擎）→ 用 **`Trait` / `dyn Trait`**（按类型“按行切分”，见 [3.4 泛型与 Trait](/rust/03-types-and-traits/04-generics-traits) 与 `7.2 OOP 与动态分发`）。
+
+### 3. 内存布局与 Niche（空位）优化
 
 - **常规布局**：`enum` 在内存里是一个**标签联合体（Tagged Union）**，总大小 ≈ `判别式（tag） + 最大变体的载荷大小 + 对齐填充`。因此若某个极少用到的变体特别大，会拖大整个枚举的栈占用（常见优化是用 `Box<LargeData>` 把大变体搬到堆上，见 `4.3 智能指针`）。
 - **Niche（空位）优化**：某些类型存在**不可能合法出现的比特位模式**——例如引用 `&T` 和 `Box<T>` 绝不能是全 0 地址，`NonZeroU32` 绝不能为 0，`bool` 只用 `0`/`1`。编译器会自动把 `Option::None` 编码进这些空位里，**不需要额外 tag 字节**：
