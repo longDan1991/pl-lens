@@ -93,7 +93,7 @@ C / C++ / Rust / Go 的结构体类型直接决定内存字节布局：
   1. **对齐空洞（Padding）**：结构体字段间可能存在未初始化的填充字节（详见 [1.2 结构体对齐](/pl/01-memory-truth/02-alignment-cache-line)）；
   2. **堆指针字段**：两个内容相同的 `String` 指向不同堆地址，按字节比会误判不等；
   3. **浮点语义**：IEEE-754 规定 `NaN != NaN`（详见 [1.4 浮点陷阱](/pl/01-memory-truth/04-float-and-fixed-point)）。
-- **编译期代码生成**：Rust 用 `#[derive(Debug, PartialEq)]` 趁编译期字段信息还在，只为需要的能力生成对应机器码，然后丢弃元数据（见 [Rust 1.1 语法符号速查](/rust/01-syntax/01-syntax-symbols)）。
+- **编译期代码生成**：Rust 用 `#[derive(Debug, PartialEq)]` 趁编译期字段信息还在，只为需要的能力生成对应机器码，然后丢弃元数据（详见 [Rust 专书](/rust/)）。
 
 ### 3. 泛型擦除 vs 单态化
 

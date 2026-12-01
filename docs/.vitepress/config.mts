@@ -88,42 +88,80 @@ export default defineConfig({
           items: [{ text: '概览', link: '/rust/' }]
         },
         {
-          text: '1. 语法',
+          text: '1. 工具链',
           collapsed: false,
           items: [
-            { text: '1.1 符号映射', link: '/rust/01-syntax/01-syntax-symbols' },
-            { text: '1.2 变量', link: '/rust/01-syntax/02-variables' },
-            { text: '1.3 结构体', link: '/rust/01-syntax/03-struct' },
-            { text: '1.4 枚举', link: '/rust/01-syntax/04-enum' },
-            { text: '1.5 工程组织', link: '/rust/01-syntax/05-modules-cargo' }
+            { text: '1.1 工具链与 Cargo', link: '/rust/01-toolchain/01-cargo-and-editions' }
           ]
         },
         {
-          text: '2. 所有权',
+          text: '2. 通用概念',
           collapsed: false,
           items: [
-            { text: '2.1 所有权', link: '/rust/02-ownership/01-ownership-move-copy' },
-            { text: '2.2 借用', link: '/rust/02-ownership/02-borrowing-slices' },
-            { text: '2.3 生命周期', link: '/rust/02-ownership/03-lifetimes' }
+            { text: '2.1 变量与控制流', link: '/rust/02-concepts/01-basics' }
           ]
         },
         {
-          text: '3. 抽象',
+          text: '3. 复合类型与抽象',
           collapsed: true,
           items: [
-            { text: '3.1 Trait', link: '/rust/03-idioms/01-generics-traits' },
-            { text: '3.2 错误处理', link: '/rust/03-idioms/02-error-handling' },
-            { text: '3.3 迭代器', link: '/rust/03-idioms/03-collections-iterators' }
+            { text: '3.1 结构体与方法', link: '/rust/03-types-and-traits/01-structs' },
+            { text: '3.2 枚举与匹配', link: '/rust/03-types-and-traits/02-enums' },
+            { text: '3.3 集合与字符串', link: '/rust/03-types-and-traits/03-collections' },
+            { text: '3.4 泛型与 Trait', link: '/rust/03-types-and-traits/04-generics-traits' }
           ]
         },
         {
-          text: '4. 并发与底层',
+          text: '4. 内存管理',
           collapsed: true,
           items: [
-            { text: '4.1 智能指针', link: '/rust/04-concurrency-sys/01-smart-pointers' },
-            { text: '4.2 多线程', link: '/rust/04-concurrency-sys/02-threads-send-sync' },
-            { text: '4.3 异步', link: '/rust/04-concurrency-sys/03-async-tokio' },
-            { text: '4.4 底层边界', link: '/rust/04-concurrency-sys/04-unsafe-ffi-pyo3' }
+            { text: '4.1 所有权与 Drop', link: '/rust/04-memory/01-ownership' },
+            { text: '4.2 借用与切片', link: '/rust/04-memory/02-borrowing' },
+            { text: '4.3 智能指针', link: '/rust/04-memory/03-smart-pointers' },
+            { text: '4.4 生命周期', link: '/rust/04-memory/04-lifetimes' }
+          ]
+        },
+        {
+          text: '5. 多线程',
+          collapsed: true,
+          items: [
+            { text: '5.1 多线程并发', link: '/rust/05-concurrency/01-threads' }
+          ]
+        },
+        {
+          text: '6. 异步',
+          collapsed: true,
+          items: [
+            { text: '6.1 Future 与 Pin', link: '/rust/06-async/01-future-pin' },
+            { text: '6.2 异步运行时', link: '/rust/06-async/02-async-runtime' }
+          ]
+        },
+        {
+          text: '7. 模式与底层',
+          collapsed: true,
+          items: [
+            { text: '7.1 闭包与迭代器', link: '/rust/07-paradigms-and-low-level/01-functional' },
+            { text: '7.2 OOP 与动态分发', link: '/rust/07-paradigms-and-low-level/02-oop-dispatch' },
+            { text: '7.3 模式语法', link: '/rust/07-paradigms-and-low-level/03-patterns' },
+            { text: '7.4 Unsafe 与 FFI', link: '/rust/07-paradigms-and-low-level/04-unsafe-ffi' },
+            { text: '7.5 高级类型与宏', link: '/rust/07-paradigms-and-low-level/05-advanced-types-macros' }
+          ]
+        },
+        {
+          text: '8. 工程',
+          collapsed: true,
+          items: [
+            { text: '8.1 错误处理', link: '/rust/08-engineering/01-error-handling' },
+            { text: '8.2 自动化测试', link: '/rust/08-engineering/02-testing' },
+            { text: '8.3 模块与 Crate', link: '/rust/08-engineering/03-modules' },
+            { text: '8.4 Cargo 进阶', link: '/rust/08-engineering/04-cargo-tools' }
+          ]
+        },
+        {
+          text: '附录',
+          collapsed: true,
+          items: [
+            { text: '附录 速查表', link: '/rust/appendix/01-reference' }
           ]
         }
       ],
