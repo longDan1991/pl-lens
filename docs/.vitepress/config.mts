@@ -13,7 +13,9 @@ export default defineConfig({
       { text: 'Rust', link: '/rust/' },
       { text: 'C++', link: '/cpp/' },
       { text: 'Go', link: '/go/' },
-      { text: 'Python', link: '/python/' }
+      { text: 'Python', link: '/python/' },
+      { text: 'Linux', link: '/linux/' },
+      { text: '编程通识', link: '/cs/' }
     ],
     sidebar: {
       '/pl/': [
@@ -175,6 +177,25 @@ export default defineConfig({
       ],
       '/python/': [
         { text: 'Python 专书', items: [{ text: '概览', link: '/python/' }] }
+      ],
+      '/linux/': [
+        {
+          text: 'Linux 专书',
+          items: [
+            { text: '概览', link: '/linux/' },
+            { text: '01 内存全链路', link: '/linux/01-memory-hardware-to-vma' }
+          ]
+        }
+      ],
+      '/cs/': [
+        {
+          text: '编程通识',
+          items: [
+            { text: '概览', link: '/cs/' },
+            { text: '01 Unicode 与 UTF-8', link: '/cs/01-unicode-and-utf8' },
+            { text: '02 哈希表与 HashDoS', link: '/cs/02-hashmap-swisstable-hashdos' }
+          ]
+        }
       ]
     },
     socialLinks: [

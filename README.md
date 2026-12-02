@@ -15,7 +15,9 @@ pl-lens/
 │   ├── rust/             # Rust 专书（8 模块 + 附录 · 23 篇，重构中）
 │   ├── cpp/              # C++ 专书
 │   ├── go/               # Go 专书
-│   └── python/           # Python 专书
+│   ├── python/           # Python 专书
+│   ├── linux/            # Linux 专书（操作系统与硬件交界层）
+│   └── cs/               # 编程通识（跨语言通用底层原理）
 ├── labs/                 # 可运行多语言实验（Rust / C++ / Go / Python）
 ├── archive/c-basics/     # 原 c-learn 仓库归档
 └── .github/workflows/    # GitHub Pages 自动构建部署
