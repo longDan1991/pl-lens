@@ -117,7 +117,7 @@ export default defineConfig({
         },
         {
           text: '4. 内存管理',
-          collapsed: true,
+          collapsed: false,
           items: [
             { text: '4.1 所有权与 Drop', link: '/rust/04-memory/01-ownership' },
             { text: '4.2 借用与切片', link: '/rust/04-memory/02-borrowing' },
