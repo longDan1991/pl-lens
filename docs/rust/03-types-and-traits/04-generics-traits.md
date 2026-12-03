@@ -285,6 +285,14 @@ struct Tick { price: i64, qty: u32 }
 
 ### 3. 相等、排序与哈希：`PartialEq` / `Eq` / `PartialOrd` / `Ord` / `Hash`
 
+Rust 把数学里的等价关系、偏序与全序直接编码进了 Trait 层次，为集合与排序算法提供编译期契约：
+
+- **`PartialEq`（部分等价）**：提供 `==` / `!=`，满足对称性与传递性，但**不要求自反性**（允许 `x != x`）。
+- **`Eq`（完全等价）**：无方法的纯标记 Trait（`trait Eq: PartialEq {}`），额外承诺 `a == a` 恒成立；`HashMap` / `HashSet` 的键必须实现 `Eq`。
+- **`PartialOrd`（偏序）**：提供 `<` `<=` `>` `>=`（`partial_cmp -> Option<Ordering>`），允许两值无法比较大小。
+- **`Ord`（全序）**：在 `Eq + PartialOrd` 上承诺任意两值必能分出大小（`cmp -> Ordering`）；`vec.sort()`、`BTreeMap` 键、`BinaryHeap` 均要求 `Ord`。
+- **`Hash`**：将字段依次喂给 `Hasher`，配合 `Eq` 作为 `HashMap` / `HashSet` 键（强契约：`a == b ⇒ hash(a) == hash(b)`）。
+
 ```rust
 // 当 HashMap/HashSet 键 → 需 PartialEq + Eq + Hash
 // 用 .sort() 或当 BTreeMap 键 → 需 PartialOrd + Ord（默认按字段声明顺序比较）
@@ -295,7 +303,9 @@ struct Version {
 }
 ```
 
-> 含 `f32`/`f64` 的结构体不能 derive `Eq` / `Ord` / `Hash`（因为 IEEE-754 规定 `NaN != NaN`）。
+**为什么含 `f32`/`f64` 的结构体不能 `derive(Eq, Ord, Hash)`？**
+- IEEE-754 规定 `NaN != NaN`（破坏 `Eq` 自反性），且 `NaN` 无法与任何数比大小（破坏 `Ord` 全序，排序浮点需用 `v.sort_by(f64::total_cmp)`）；同时 `+0.0 == -0.0` 但底层符号位不同（按位哈希会破坏 `a == b ⇒ hash(a) == hash(b)`）。
+- 确实需要把浮点放进 `HashMap` / `BTreeMap` 时，用第三方 crate `ordered-float`（`OrderedFloat<f64>` 或 `NotNan<f64>`）包裹。
 
 ### 4. 默认值：`Default`
 
@@ -317,6 +327,17 @@ map.entry("hits").or_default();
 ### 5. 类型转换与借用视图
 
 `From` / `Into`、`TryFrom` / `TryInto`、`AsRef` / `Borrow` 等转换 Trait 体系完整收束在下一篇 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions)。
+
+### 6. 为什么高频 Trait 多用 `#[derive]`？（四层获取机制）
+
+Rust 拒绝像 Java/Python 那样给所有对象默认自带 `equals`/`hashCode`/`toString`（无运行期反射、坚持零成本不生成无用机器码、且按字段机械生成未必符合安全语义）。同时，普通泛型（Blanket Impl）看不到结构体内部有哪些字段，因此必须由**编译期过程宏 `#[derive(...)]`** 读取字段 AST 自动展开样板代码（`Debug`/`Clone`/`PartialEq` 等无需 `use` 是因为已进 Prelude）。
+
+全部高频 Trait 按获得方式分为清晰四层：
+
+- **1. 编译器自动推导（Auto Trait）**：什么都不用写，所有字段满足即自动满足 → `Send`、`Sync`、`Unpin`。
+- **2. `#[derive]` 过程宏**：依赖字段结构，且有唯一机械展开规则 → `Debug`、`Clone`、`Copy`、`PartialEq`/`Eq`、`PartialOrd`/`Ord`、`Hash`、`Default`（第三方库如 `serde`、`clap`、`thiserror` 同样享受一等公民体验）。
+- **3. Blanket Impl（覆盖实现）**：不看字段，纯靠已有 Trait A 推出 Trait B → `Display → ToString`、`From → Into`、`TryFrom → TryInto`。
+- **4. 手写 `impl`**：无唯一机械规则，取决于业务意图 → `Display`、`From`/`TryFrom`、`Iterator`、`Drop`、`Deref`、`FromStr`。
 
 ---
 
