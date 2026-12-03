@@ -2,19 +2,19 @@
 
 > **对应原书**：Ch 10.1（Generic Data Types）、Ch 10.2（Traits）、Appendix C（Derivable Traits）
 
-**核心结论**：泛型解决「代码复用」，Trait 解决「行为抽象与约束」。与 `enum`（封闭变体、按操作切分）互补，Trait 承担的是**开放扩展（按类型切分）**；在编译期通过**单态化（Monomorphization）**展开为具体类型代码，实现零运行期抽象成本。
+**核心结论**：泛型解决「代码复用」，Trait 解决「行为抽象与约束」。与 `enum`（封闭变体、按操作切分）互补，Trait 承担的是**开放扩展（按类型切分）**；默认在编译期通过**按需单态化（Monomorphization）**展开为具体类型代码，实现零运行期抽象成本。
 
 ---
 
 ## 一、设计哲学：组合优于继承与零成本抽象
 
-1. **二维矩阵的另一半（Expression Problem）**：`3.2` 的 `enum + match` 适合变体封闭的场景；当你需要**开放扩展**——允许未来或下游库不断接入未知新类型，且不修改既有逻辑时，就用 **Trait**。
+1. **二维矩阵的另一半（Expression Problem）**：[3.2](/rust/03-types-and-traits/02-enums) 的 `enum + match` 适合变体封闭的场景；当你需要**开放扩展**——允许未来或下游库不断接入未知新类型，且不修改既有逻辑时，就用 **Trait**。
 2. **数据与行为彻底解耦**：Trait 不携带字段，只约定能力。你可以为标准库类型实现自己定义的 Trait，也可以为自定义类型实现标准库 Trait，无需任何继承层级。
 3. **零成本抽象（单态化）**：Rust 的泛型不是运行期类型擦除（装箱/查表），而是在编译期把泛型代码按实际用到的具体类型复制展开——高层泛型写法最终编译出与手写具体类型完全等价的机器码。
 
 ---
 
-## 二、泛型语法与单态化
+## 二、泛型语法、单态化与动态分发触发
 
 ### 1. 函数、结构体、枚举与方法中的泛型
 
@@ -56,12 +56,58 @@ impl Point<f32, f32> {
 
 > 注意区分两处尖括号：`impl<T>` 里的 `<T>` 是**声明**泛型参数，`Point<T>` 里的 `<T>` 是**使用**该参数。
 
-### 2. 单态化（Monomorphization）的收益与代价
+### 2. 单态化（Monomorphization）：编译后长什么样？
 
-如果程序里分别用 `Option<i32>` 和 `Option<f64>`，编译器会在 MIR 阶段自动生成两份独立类型（概念上类似 `Option_i32` 和 `Option_f64`）及对应的函数机器码。
+所谓单态化，就是编译器在 MIR 阶段**按实际调用到的具体类型，把泛型代码复制展开成多个独立版本**（用几个生成几个，未用到的类型组合不会编进二进制）。
 
-- **收益**：无装箱、无虚表跳转、可被 LLVM 彻底内联优化，运行期性能零损耗。
-- **代价**：泛型实例化组合过多会导致**编译变慢**与**二进制体积膨胀（Code Bloat）**。若对包体或编译速度敏感，可在边界处改用动态分发 `dyn Trait`（详见 `7.2 OOP 与动态分发`）。
+例如下面这段源码：
+
+```rust
+let a = Some(5i32);
+let b = Some(3.14f64);
+let m1 = largest(&[1, 3, 2]);
+let m2 = largest(&['a', 'z', 'm']);
+```
+
+编译后在概念上等价于手写了以下具体类型与函数（Release 模式下还会进一步内联）：
+
+```rust
+// 编译期展开伪代码
+enum Option_i32 { Some(i32), None }
+enum Option_f64 { Some(f64), None }
+
+fn largest_i32(list: &[i32]) -> &i32 { /* ... */ }
+fn largest_char(list: &[char]) -> &char { /* ... */ }
+
+let a = Option_i32::Some(5i32);
+let b = Option_f64::Some(3.14f64);
+let m1 = largest_i32(&[1, 3, 2]);
+let m2 = largest_char(&['a', 'z', 'm']);
+```
+
+- **收益**：无装箱、无虚表跳转、可被 LLVM 彻底内联，运行期性能零损耗。
+- **代价**：泛型实例化组合过多会导致**编译变慢**与**二进制体积膨胀（Code Bloat）**。
+
+### 3. 何时触发动态分发（`dyn Trait`）？
+
+需要把不同具体类型放进同一个容器、在运行期分支返回不同类型、或刻意抑制代码膨胀时，在指针背后加上 **`dyn`** 即可切换为动态分发：
+
+```rust
+// 1. 异构集合：同一个 Vec 混装不同具体类型
+let items: Vec<Box<dyn Summary>> = vec![Box::new(post), Box::new(article)];
+
+// 2. 运行期分支返回不同类型（-> impl Summary 编译不过，必须 dyn）
+fn pick(is_post: bool) -> Box<dyn Summary> {
+    if is_post { Box::new(post) } else { Box::new(article) }
+}
+
+// 3. 参数显式动态分发，函数体只编译一份
+fn print_one(item: &dyn Summary) {
+    println!("{}", item.summarize());
+}
+```
+
+> **没有运行时怎么做到运行期查表？** 动态分发不依赖 GC 或语言运行时——编译器在只读数据段（`.rodata`）为每对 `(具体类型, Trait)` 静态生成函数指针表（vtable），运行期通过 16 字节胖指针 `(data_ptr, vtable_ptr)` 加 CPU 原生间接调用指令完成派发，且不污染 `struct` 本体布局（完整机制详见 `7.2 OOP 与动态分发`）。
 
 ---
 
@@ -148,9 +194,9 @@ where
 
 **硬限制**：即便返回签名写的是 `-> impl Summary`，函数体内也**只能返回单一具体类型**，不能在 `if/else` 里分别返回 `Post` 和 `Article`（因为编译期单态化需要唯一确定的返回大小）。确实需要返回多种类型时，必须改用 `Box<dyn Summary>`。
 
-### 3. 条件实现与 Blanket Implementation
+### 3. 条件实现（Conditional `impl`）
 
-- **条件实现（Conditional `impl`）**：只在泛型参数满足特定 Trait 约束时，才赋予结构体额外方法：
+只在泛型参数满足特定 Trait 约束时，才赋予结构体额外方法：
 
 ```rust
 impl<T: std::fmt::Display + PartialOrd> Pair<T> {
@@ -158,27 +204,123 @@ impl<T: std::fmt::Display + PartialOrd> Pair<T> {
 }
 ```
 
-- **覆盖实现（Blanket Implementation）**：为所有满足某约束的类型批量实现另一个 Trait。标准库大量使用这种写法，例如：
+---
+
+## 五、覆盖实现（Blanket Implementation）
+
+**覆盖实现**指的是：不针对某一个具体结构体，而是**为所有满足特定约束的泛型类型 `T`，批量实现另一个 Trait**。
+
+标准库中大量“实现 A 自动白嫖 B”的能力，既不是编译器魔法，也不是语法糖，全都是靠普通的 Blanket Impl 写出来的：
 
 ```rust
-// 只要你实现了 Display，就自动白嫖 .to_string() 方法
-impl<T: fmt::Display> ToString for T { /* ... */ }
+// 示例 1：只要你实现了 Display，就自动获得 .to_string()
+impl<T: std::fmt::Display> ToString for T {
+    fn to_string(&self) -> String { /* ... */ }
+}
+
+// 示例 2：只要 U 实现了 From<T>，T 就自动获得 Into<U>
+impl<T, U> Into<U> for T
+where
+    U: From<T>,
+{
+    fn into(self) -> U {
+        U::from(self)
+    }
+}
+```
+
+### 编译器如何解析与编译 Blanket Impl？
+
+一个常见误解是：`u64` 能匹配几十个 `Into<U>`，编译后是不是生成了几十个函数，或者在运行期查表？**都不是**——整个过程 100% 发生在编译期，走三步闭合：
+
+1. **双向类型推导**：根据接收方上下文（如 `let id: UserId = 42u64.into();` 或函数形参）确定目标类型 `U = UserId`；若推导不出直接报 `E0282`。
+2. **静态 Trait 解析**：匹配 `u64: Into<UserId>` → 命中上面的 Blanket Impl → 验证 `UserId: From<u64>` 成立。
+3. **按需单态化 + 内联**：只为**实际调用到的组合**生成具体函数，Release 模式下往往直接内联抹平：
+
+```rust
+// 源码
+let id: UserId = 42u64.into();
+// 展开后（静态分发，零查表）
+let id: UserId = <UserId as From<u64>>::from(42u64);
+// LLVM 内联后直接等价于
+let id: UserId = UserId(42u64);
 ```
 
 ---
 
-## 五、高频标准库 Trait 速查
+## 六、高频标准库 Trait 实战用法
 
-- **调试与格式化**：`Debug`（`{:?}`，可派生）、`Display`（`{}`，面向用户需手写）。
-- **复制语义**：`Clone`（显式 `.clone()` 深拷贝）、`Copy`（按位浅拷贝标记 Trait，要求先实现 `Clone` 且不能有 `Drop`）。
-- **相等与排序**：`PartialEq` / `Eq`（`f64` 因 `NaN != NaN` 只实现 `PartialEq`）、`PartialOrd` / `Ord`、`Hash`（作为 `HashMap` 键需 `Eq + Hash`）。
-- **默认值**：`Default`（`T::default()`，配合 `#[derive(Default)]` 或结构体更新语法 `..Default::default()` 极好用）。
-- **类型转换**：`From<T>` / `Into<U>`（无损转换，实现 `From` 会通过 Blanket Impl 自动获得 `Into`）、`TryFrom<T>` / `TryInto<U>`（可能失败的转换，见 `2.1`）。
-- **借用视图**：`AsRef<T>`（低成本引用转换，如函数参数 `p: impl AsRef<Path>` 同时接 `&str`/`String`/`PathBuf`）、`Borrow<T>`（保证哈希与相等语义一致，正是 `HashMap<String, V>::get("key")` 能直接用 `&str` 查询的幕后机制）。
+### 1. 调试与展示：`Debug` vs `Display`
+
+- `Debug`：几乎所有自定义类型都加 `#[derive(Debug)]`，供 `{:?}` / `{:#?}` 调试输出。
+- `Display`：不能 derive，需手写，供 `{}` 面向用户展示；实现后通过 Blanket Impl 自动获得 `.to_string()`。
+
+```rust
+use std::fmt;
+
+#[derive(Debug)]
+struct Point { x: i32, y: i32 }
+
+impl fmt::Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
+    }
+}
+
+let p = Point { x: 1, y: 2 };
+println!("{p:?}");     // Point { x: 1, y: 2 }
+println!("{p}");       // (1, 2)
+let s = p.to_string(); // "(1, 2)"
+```
+
+### 2. 复制语义：`Clone` vs `Copy`
+
+```rust
+#[derive(Clone)]       // 含堆资源（String），只能显式 u1.clone() 深拷贝
+struct User { name: String }
+
+#[derive(Copy, Clone)] // 纯栈小数据，赋值自动按位拷贝不 Move（Copy 要求先有 Clone）
+struct Tick { price: i64, qty: u32 }
+```
+
+### 3. 相等、排序与哈希：`PartialEq` / `Eq` / `PartialOrd` / `Ord` / `Hash`
+
+```rust
+// 当 HashMap/HashSet 键 → 需 PartialEq + Eq + Hash
+// 用 .sort() 或当 BTreeMap 键 → 需 PartialOrd + Ord（默认按字段声明顺序比较）
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Version {
+    major: u32,
+    minor: u32,
+}
+```
+
+> 含 `f32`/`f64` 的结构体不能 derive `Eq` / `Ord` / `Hash`（因为 IEEE-754 规定 `NaN != NaN`）。
+
+### 4. 默认值：`Default`
+
+```rust
+#[derive(Default)]
+struct Config {
+    host: String, // ""
+    port: u16,    // 0
+    debug: bool,  // false
+}
+
+// 1. 只填关心的字段，其余用默认值补齐
+let cfg = Config { port: 8080, ..Default::default() };
+// 2. 配合 Option / HashMap Entry API
+let n: i32 = None.unwrap_or_default();
+map.entry("hits").or_default();
+```
+
+### 5. 类型转换与借用视图
+
+`From` / `Into`、`TryFrom` / `TryInto`、`AsRef` / `Borrow` 等转换 Trait 体系完整收束在下一篇 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions)。
 
 ---
 
-## 六、高频编译报错速查
+## 七、高频编译报错速查
 
 - **`E0369` / `E0277`（泛型参数不支持某运算或方法）**：泛型函数体内用了 `>`、`+` 或 `{:?}` 但未声明约束 → 在 `<T: ...>` 或 `where` 中补齐对应 Trait（如 `PartialOrd`、`Debug`）。
 - **`E0599`（找不到方法，提示 Trait 未引入）**：类型确实实现了该 Trait，但当前文件没 `use` 该 Trait → 补上 `use path::ToTrait;`。

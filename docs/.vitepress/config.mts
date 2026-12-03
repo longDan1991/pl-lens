@@ -111,7 +111,8 @@ export default defineConfig({
             { text: '3.1 结构体与方法', link: '/rust/03-types-and-traits/01-structs' },
             { text: '3.2 枚举与匹配', link: '/rust/03-types-and-traits/02-enums' },
             { text: '3.3 集合与字符串', link: '/rust/03-types-and-traits/03-collections' },
-            { text: '3.4 泛型与 Trait', link: '/rust/03-types-and-traits/04-generics-traits' }
+            { text: '3.4 泛型与 Trait', link: '/rust/03-types-and-traits/04-generics-traits' },
+            { text: '3.5 类型转换', link: '/rust/03-types-and-traits/05-type-conversions' }
           ]
         },
         {
