@@ -18,7 +18,7 @@
 
 ---
 
-## 二、所有权三原则与栈/堆布局
+## 二、所有权三原则、栈/堆布局与覆盖释放
 
 Rust 的整个内存模型建立在三条铁律之上：
 
@@ -37,54 +37,87 @@ Rust 的整个内存模型建立在三条铁律之上：
 └────────┴───────┴───────┘         └───┴───┴───┴───┴───┘
 ```
 
-- 纯栈类型（如 `i32`、`bool`、`[u8; 4]`）离开作用域时随栈指针 `RSP` 回收，无需额外清理。
-- 拥有堆资源的复合类型（`String`、`Vec<T>`、`Box<T>`、文件句柄 `File`）在离开作用域时，编译器会自动生成 `Drop::drop` 调用，归还堆内存或关闭操作系统句柄。
+- 纯栈类型（如 `i32`、`bool`、`[u8; 4]`）离开作用域时随栈指针 `RSP` 直接回收，无需额外清理。
+- 拥有堆或系统资源的复合类型（`String`、`Vec<T>`、`Box<T>`、`File`）在离开作用域时，编译器会自动生成 `Drop::drop` 调用，归还堆内存或关闭操作系统句柄。
 
-### 2. 重新赋值会立即释放旧值
+### 2. 覆盖赋值 vs 遮蔽：旧值何时被 Drop？
 
-不仅离开作用域会触发 `Drop`，**给可变变量覆盖新值时，旧值也会在覆盖瞬间立刻被 `Drop`**：
+给可变变量覆写新值时，旧值会在**覆写前瞬间**立刻被 `Drop`，不会因为失去变量名而泄漏：
 
 ```rust
 let mut s = String::from("hello");
-s = String::from("ahoy"); // "hello" 失去唯一所有者，此处立即 Drop 释放堆内存
-println!("{s}");
+s = String::from("ahoy");
 ```
+
+编译器在 MIR 中把这行赋值拆成精准的 3 步：
+
+```rust
+let _tmp = String::from("ahoy"); // 1. 先算右边（支持 s = format!("{s}!") 且保证 panic 安全）
+drop_in_place(&mut s);           // 2. 此时 s 仍指向 "hello"，立刻释放其堆内存
+s = move _tmp;                   // 3. 把 _tmp 的 24B 头覆写进 s 的栈槽
+```
+
+对照**遮蔽（Shadowing）**：`let s = String::from("hello"); let s = String::from("ahoy");` 开了**两个独立栈槽**。变量名只存在于源码里，编译后机器码只认栈偏移地址——旧 `s` 虽然喊不出名字了，但编译器仍会在**作用域结束 `}` 时**按逆序精准把它 `Drop` 掉。
 
 ---
 
-## 三、Move、Copy、Clone 与 Partial Move
+## 三、Move、Copy 与 Clone：物理动作相同，语义截然不同
 
-### 1. 为什么 `let s2 = s1` 必须 Move？
+### 1. 拆穿词义混淆：Move 也会拷贝栈字节
 
-执行 `let s2 = s1;` 时，底层只按位拷贝了栈上的 24 字节头 `(ptr, len, cap)`，**绝不偷偷深拷贝堆数据**（Rust 铁律：任何隐式操作都不会触发昂贵的深拷贝）。
+执行 `let b = a;` 时，无论 `a` 是 `i32` 还是 `String`，**CPU 层的物理动作一模一样——都是按位浅拷贝（`memcpy`）栈上的字节**，Rust 绝不在赋值时偷偷深拷贝堆数据。
 
-如果此时仍允许 `s1` 和 `s2` 同时有效，离开作用域时两者都会释放同一块 `ptr` 指向的堆内存，直接触发 **Double Free** 崩溃。因此编译器在 `let s2 = s1;` 之后**立刻在编译期废止 `s1`**：
+`Copy` 和 `Move` 区分的根本不是“拷不拷字节”，而是**拷完之后，旧变量 `a` 还允许继续活着吗**：
+
+- **`Copy` 语义** = 栈字节浅拷贝 + **旧变量继续有效**（标量 `i32` 拷贝后栈上两份完全独立，互不干扰）。
+- **`Move` 语义** = 栈字节浅拷贝 + **旧变量在编译期作废**（`String` 若两者都有效，离开作用域会释放同一堆地址两次，直接 Double Free）。
 
 ```rust
 let s1 = String::from("hello");
-let s2 = s1; // Move：栈上 24 字节按位拷贝，s1 立刻失效
+let s2 = s1; // Move：栈上 24B 按位拷贝，编译期立刻废止 s1（Release 优化下常连 24B 拷贝都省掉）
 // println!("{s1}"); // error[E0382]: borrow of moved value: `s1`
-println!("{s2}");     // OK：只有 s2 负责释放堆内存
+println!("{s2}");     // OK：只有 s2 负责在作用域末尾 Drop
 ```
 
-函数传参与返回值遵循完全相同的 Move 规则：把 `String` 按值传入函数会把所有权移入函数体（如 [3.3](/rust/03-types-and-traits/03-collections) 中的 `s1 + &s2` 正是靠 `add(mut self, &str)` 接管 `s1` 的所有权，原地复用堆缓冲区避免拷贝）；函数返回值则把所有权移交给调用方。
+> **编译期作废 vs 运行期 Drop**：Move 这一行**不会**调用 `Drop`，堆数据原封不动活着。编译器只是在 MIR 状态账本里把 `s1` 标为“已移走”，后续访问直接报 `E0382`，且作用域末尾跳过 `s1`、只给 `s2` 插入释放代码。（唯一运行期特例：若 Move 发生在 `if` 运行期分支内，编译器会插一个 1 字节栈标志 **Drop Flag**，在作用域末尾按标志决定是否释放。）
 
-### 2. `Copy` vs `Clone`（互斥边界）
+### 2. 真实工程里「非 Move 不可」的 5 类场景
 
-- **`Copy`（按位浅拷贝，隐式自动）**：赋值或传参时直接 `memcpy` 栈上字节，**原变量依然有效**。
-  - 适用前提：类型自身及所有字段都纯在栈上，且**不能实现 `Drop`**（所有标量类型、不可变引用 `&T`、函数指针、仅含 `Copy` 元素的元组和定长数组 `[T; N]`；自定义结构体需显式标注 `#[derive(Copy, Clone)]`）。
-  - **为什么 `Copy` 和 `Drop` 绝对互斥？** 实现 `Drop` 意味着该类型掌管了外部资源（堆内存、锁、文件描述符），需要精确释放一次；如果允许静默按位复制，两份副本离开作用域时会释放两次，必然触发 Double Free（尝试同时实现直接报 `E0184`）。
-- **`Clone`（显式深拷贝，手动调用）**：必须显式写 `s1.clone()`，在代码里用视觉信号标明“这里可能发生堆分配与全量拷贝”。
+教科书的 `let b = a;` 只是极简演示；真实代码里 Move 是实现**零拷贝**与**状态安全**的核心武器：
 
-### 3. 局部移出（Partial Move）
+1. **组装进容器或结构体**：`users.push(name);`、`User { name, age: 18 }` —— 把堆内存保管权零拷贝移交给容器/结构体。
+2. **函数返回给调用方**：`fn load_cfg() -> Config` —— 函数结束栈帧销毁，堆数据必须 Move 出去才能继续存活。
+3. **跨线程 / 跨任务移交**：`tx.send(req);`、`thread::spawn(move || ...)` —— 零拷贝交接的同时废止原线程访问权，直接消灭数据竞争。
+4. **零拷贝类型变形**：`s.into_bytes()`（`String → Vec<u8>`）、`v.into_boxed_slice()`、Builder 链式调用 —— 接管 `self` 才能原地复用堆缓冲区换壳返回（如 [3.3](/rust/03-types-and-traits/03-collections) 中 `s1 + &s2` 的 `add(mut self, &str)`）。
+5. **消费旧状态 / 一次性资源**：`order.pay()`（`Unpaid → Paid`）、`drop(mutex_guard)` —— 消费旧变量后，编译期杜绝重复支付或继续使用已关闭连接。
 
-把结构体的某个非 `Copy` 字段移走后，**整个结构体不能再整体使用**，但未移走的其余字段仍可单独访问：
+**一句话选型**：临时读/改且调用方还要用 → **借用（`&T`/`&mut T`）**；交出保管权、零拷贝变形或消费状态 → **大胆 Move**；两处都需长期独立副本 → 显式 **`.clone()`**（或用 `Rc`/`Arc` 共享，见 `4.3`）。
+
+### 3. `Copy` Marker Trait 与 `Copy × Drop` 四种组合
+
+`Copy` 是标准库里的**标记 Trait（Marker Trait）**，花括号里没有任何方法（`pub trait Copy: Clone {}`），本质是程序员向编译器递交的一张**“按位浅拷贝后允许旧变量继续存活的通行证”**。
+
+- **为什么不让编译器按“有没有堆分配”自动推导 `Copy`？**
+  1. **唯一凭证 / 句柄**：`struct OneTimeToken(u64);` 虽是纯整数，但语义上必须只能消费一次；
+  2. **大块纯栈数据**：`struct Buffer([u8; 65536]);` 若自动 `Copy`，每次传参会偷偷 `memcpy` 64 KB；
+  3. **API 兼容契约**：公开结构体一旦标为 `Copy`，日后新增一个 `String` 字段就会破坏所有下游代码。
+- **自定义结构体何时能加 `#[derive(Copy, Clone)]`？** 必须同时满足：**所有字段均实现 `Copy`**（纯栈值数据），且**自身未实现 `Drop`**。
+
+`Copy` 与 `Drop` **互斥，但非非此即彼**——所有自定义 `struct` 的**默认状态**就是既无 `Copy` 也无 `Drop`：
+
+| `Copy` | `Drop` | 合法性 | 典型例子与运行期行为 |
+|---|---|---|---|
+| ❌ | ❌ | ✅ **合法（默认）** | `struct Buffer([u8; 65536]);`、`struct Token(u64);` —— 走 Move，离开作用域随栈帧回收，零析构代码（若内部含 `String` 等字段，编译器会自动生成 Drop Glue 释放字段，同样不可 `Copy`） |
+| ✅ | ❌ | ✅ 合法 | `i32`、`&T`、`#[derive(Copy, Clone)] struct Point` —— 按位 Copy，旧变量继续有效 |
+| ❌ | ✅ | ✅ 合法 | `String`、`Vec<T>`、`File`、`MutexGuard` —— 走 Move，离开作用域自动执行 `Drop` |
+| ✅ | ✅ | ❌ **禁止（`E0184`）** | 静默复制 + 自动析构必然导致同一资源被释放两次（Double Free） |
+
+### 4. 局部移出（Partial Move）
+
+把结构体的某个非 `Copy` 字段移走后，**整个结构体不能再整体使用**，但未移走的其余字段仍可单独访问；离开作用域时编译器会自动只对尚未移走的字段执行 `Drop`：
 
 ```rust
-struct Packet {
-    id: u64,
-    payload: String,
-}
+struct Packet { id: u64, payload: String }
 
 let pkt = Packet { id: 1, payload: String::from("data") };
 let body = pkt.payload; // 仅移走 payload
@@ -93,55 +126,69 @@ println!("{}", pkt.id); // OK：id 未被移走
 // consume(pkt);                // error[E0382]: pkt 已被部分移走，不可整体使用
 ```
 
-> 离开作用域时，编译器会自动追踪字段级初始化状态，只对尚未被移走的字段调用 `Drop`。
-
 ---
 
 ## 四、确定性清理：`Drop`、`std::mem::drop` 与 `ManuallyDrop`
 
-### 1. 自定义清理逻辑与释放顺序
+### 1. 销毁顺序与 `impl Drop` 的真实工程边界
 
-任何类型都可以实现 `Drop` Trait（已在 prelude 中，无需导入），在值销毁前执行释放内存、关文件、解锁等收尾动作：
-
-```rust
-struct Guard(&'static str);
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        println!("dropping {}", self.0);
-    }
-}
-
-{
-    let a = Guard("first");
-    let b = Guard("second");
-} // 输出顺序：先 dropping second，再 dropping first
-```
-
-两条必须记住的销毁顺序规则：
+两条固定的销毁顺序规则：
 - **同一作用域的局部变量**：按声明**逆序（LIFO）**销毁（后创建的可能依赖先创建的）。
 - **结构体的多个字段**：先执行结构体自身的 `Drop::drop`，再按字段在源码中的**声明正序**依次销毁各字段。
 
-### 2. 提前释放：为什么禁止 `c.drop()`，必须用 `std::mem::drop(c)`？
+**日常业务需要手写 `impl Drop` 吗？** 95% 的业务结构体不需要（组合标准库类型会自动级联清理）。手写 `impl Drop` 主要集中在**基础设施与 RAII 守卫（Scope Guard）**，确保无论正常返回、`?` 早退还是中途 `panic!`，清理动作都 100% 执行：
 
-有时需要提前释放资源（最典型场景：提前释放互斥锁 `MutexGuard`，缩小临界区）。但直接调用 `c.drop()` 会直接编译报错（`E0040`）：
+- **数据库事务自动回滚**：未调 `tx.commit()` 而提前退出时，`Drop` 自动发 `ROLLBACK`。
+- **临时测试目录清理**：如 `tempfile::TempDir`，哪怕测试断言崩溃也能删净目录。
+- **耗时打点 / 并发计数守卫**：进入请求 `+1`，离开作用域无论从哪个分支退出都统一 `-1` 或上报指标。
+- **封装底层 OS / FFI 资源**：给 C 指针、文件描述符或 GPU Buffer 包一层，在 `Drop` 里调 `free` / `close`。
 
-- **原因**：`Drop::drop(&mut self)` 拿的是可变借用而非所有权；即使允许手动调一次，变量 `c` 在作用域末尾仍会被编译器自动再调一次 `Drop`，酿成 Double Free。
-- **正确做法**：调用 prelude 中的自由函数 `drop(c)`（即 `std::mem::drop`）。它的标准库源码极其简洁，空函数体本身就是全部秘密：
+> **工程黄金法则**：`Drop::drop(&mut self)` **不能返回 `Result` 报错**，也**不能是 `async`**。因此有失败可能或需要异步收尾的资源，应当提供显式的 `close(self) -> Result<()>` / `commit(self)` 走主路径，把 `Drop` 作为防泄漏的**兜底防线**。
+
+### 2. 提前释放：为什么禁止 `x.drop()`，而 `drop(x)` 不会双重释放？
+
+标准库禁止直接调用 `x.drop()`（报 `E0040`），因为 `Drop::drop(&mut self)` 只是**可变借用**——函数末尾编译器查账发现 `x` 依然有效，会再插一次清理，造成 Double Free。
+
+合法做法是调用 prelude 中的自由函数 `drop(x)`（`std::mem::drop`），其标准库源码只有一行空函数：
 
 ```rust
-pub fn drop<T>(_x: T) {}
+pub fn drop<T>(_x: T) {} // 按值接管所有权（Move），函数立刻结束触发唯一一次释放
 ```
 
-`drop(c)` 按值接管 `c` 的所有权（Move 进空函数），函数立刻返回，`_x` 离开作用域被自动销毁，同时外层的 `c` 已被标记为“已移走”，作用域末尾不会二次释放。
+**为什么不会双重释放？** `drop(x)` 把 `x` **Move** 进空函数后，`_x` 立刻离开空函数作用域完成唯一一次清理；同时外层的 `x` 在编译器账本里已被标为“已作废”，走到外层 `}` 时编译器直接跳过，**不会**再插入释放指令。（注意：对 `Copy` 类型调 `drop(x)` 无效，仅拷贝一份丢进空函数。）
 
-> 注意：对实现 `Copy` 的类型（如 `i32` 或 `&T`）调用 `drop(x)` 没有任何效果——它只拷贝了一份副本丢进空函数，原变量依然有效（`clippy` 会报 `dropping_copy_types` 警告）。
+**3 个高频实战场景**：
+
+```rust
+// 场景 1：提前释放互斥锁，缩小临界区（不等后面 200ms 网络 I/O 跑完）
+{
+    let mut map = state.lock().unwrap();
+    map.insert("hits".into(), 42);
+    drop(map); // 立刻解锁，其他线程马上可进入
+    send_http_notification();
+}
+
+// 场景 2：关闭 Channel 原始发送端，防止接收端死锁
+// （mpsc 只有所有 tx 销毁后，for msg in rx 循环才会结束）
+for i in 0..3 {
+    let tx_clone = tx.clone();
+    std::thread::spawn(move || { tx_clone.send(i).unwrap(); });
+}
+drop(tx); // 销毁主线程手里原始的 tx，否则下面循环永不结束
+for msg in rx { println!("{msg}"); }
+
+// 场景 3：长函数中提前归还大块堆内存，削减峰值占用
+let raw_bytes: Vec<u8> = std::fs::read("huge_500mb.bin").unwrap();
+let summary = parse_summary(&raw_bytes);
+drop(raw_bytes); // 立刻释放 500MB，再跑下一步重内存计算
+run_heavy_model(summary);
+```
 
 ### 3. 抑制自动 Drop：`ManuallyDrop<T>` 与 `mem::forget`
 
-极少数底层场景（如 FFI 把所有权交给 C 代码、自定义容器手动管理析构顺序）需要阻止编译器自动运行 `Drop`：
+极少数底层场景（如 FFI 把所有权交给 C 代码、自定义容器手动控制析构顺序）需要阻止编译器自动运行 `Drop`：
 
-- **`std::mem::ManuallyDrop<T>`**：零开销包装器，明确告知编译器跳过该值的自动 `Drop`（之后可按需在 `unsafe` 中手动 `ManuallyDrop::drop` 或 `take`）。
+- **`std::mem::ManuallyDrop<T>`**：零开销包装器，跳过自动 `Drop`（后续可在 `unsafe` 中按需手动 `ManuallyDrop::drop` 或 `take`）。
 - **`std::mem::forget(val)`**：消费值但不运行其 `Drop`（安全函数，因为 Rust 认为**内存泄漏是安全的，不构成 UB**——详见 `4.3` 的循环引用）。
 
 ---
