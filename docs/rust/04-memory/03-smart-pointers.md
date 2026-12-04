@@ -119,23 +119,33 @@ let b = Rc::clone(&a);                   // strong_count = 2（仅计数 +1，�
 - **惯用 `Rc::clone(&a)` 而非 `a.clone()`**：两者行为完全相同，但 `Rc::clone` 在代码审阅时一目了然——它只是 O(1) 整数加 1，不是昂贵的深拷贝。
 - **两大限制**：① **`Rc<T>` 仅提供只读访问（`&T`）**，防止多所有者同时修改引发别名冲突；② **`Rc<T>` 仅限单线程**（计数是非原子的，跨线程编译直接报错，多线程请用 `Arc<T>`）。
 
-### 2. `Rc<T>` vs 普通借用 `&T`，以及 `Rc::drop` 的两层析构
+### 2. `Rc<T>` vs `Box<T>` / `&T`，以及 `Rc::drop` 的两层析构
 
-- **为什么 `&T` 替代不了 `Rc<T>`？** `&T` 不拥有数据，背后必须有一个**编译期就确定的唯一 Owner** 活得比所有读者都久（无法从函数返回指向局部变量的 `(&T, &T)`）。`Rc<T>` 用于**多个对象生命周期互相交错、编译期无法确定谁最后结束使用**的场景，改由运行期引用计数决定何时释放。
-- **编译期已插好 `Drop`，`Rc` 怎么做到“运行期动态决定释放”？** 编译器并未给 `Rc` 开后门，而是把**外层句柄析构**与**内层数据析构**拆成两层：
+选型本质上是**「能否多方指向同一份堆数据」**与**「能否留住数据（拥有所有权）」**的二维正交组合：
+
+| 类型 | 多方指向同一份数据 | 拥有所有权（留得住） | 定位 |
+|---|---|---|---|
+| `Box<T>` | ❌ | ✅ | 堆上独占所有权 |
+| `&T` | ✅ | ❌ | 零开销临时借用 |
+| `Rc<T>` / `Arc<T>` | ✅ | ✅ | 共享所有权（计数归零才释放） |
+
+- **`Box::clone(&x)` ≠ `Rc::clone(&x)`**：`Box::clone` 是**深拷贝**（堆上重新分配并复制一份独立副本，要求 `T: Clone`，配合 `RefCell` 时改左边右边看不到）；`Rc::clone` 是 **O(1) 计数 +1**（零数据拷贝、不要求 `T: Clone`，多方始终指向同一份堆内存）。
+- **为什么 `&T` 替代不了 `Rc<T>`？** `&T` 只是编译期约束、运行时就是裸指针，无法“保活”（所以函数不能返回指向局部变量的 `&T`）；当多个对象生命周期互相交错、编译期无法确定谁最后结束使用时，必须用 `Rc<T>` 将释放时机交给运行期计数。
+- **编译期已插好 `Drop`，`Rc` 怎么做到“运行期动态决定释放”？** 编译器把**外层句柄析构**与**内层数据析构**拆成两层：
   1. **外层（编译期插好）**：每个 `Rc` 句柄离开作用域时，编译器照常插入 `Rc::drop`。
-  2. **内层（运行期 `if` 决定）**：`Rc::drop` 将堆上 `RcBox<T>` 里的 `strong` 计数减 1；**只有减到 `0` 时**，才真正执行 `ptr::drop_in_place` 析构内部 `T`（归还其资源），并在 `weak == 0` 时释放整块 `RcBox` 堆内存。
-
+  2. **内层（运行期 `if` 决定）**：`Rc::drop` 将堆上 `RcBox<T>` 里的 `strong` 计数减 1；**只有减到 `0` 时**，才真正执行 `ptr::drop_in_place` 析构内部 `T`，并在 `weak == 0` 时释放整块 `RcBox` 堆内存。
 > 注：**析构（Destruction）**与“构造”相对，指值生命周期结束前自动执行的资源善后动作（对应显式 `Drop::drop` 与编译器生成的字段级 Drop Glue）。
 
 ### 3. 循环引用泄漏与 `Weak<T>` 破环
 
 如果把 `Rc<T>` 和内部可变性 `RefCell<T>` 组合，让节点 A 持有指向 B 的 `Rc`，B 又持有指向 A 的 `Rc`，就会形成**循环引用**：离开作用域时两者 `strong_count` 都停在 `1` 永远无法归零，造成**内存泄漏**。
 
-> Rust 的安全承诺是**杜绝未定义行为（UB）**，并不承诺杜绝一切内存泄漏（内存泄漏是安全的，不会造成内存越界或 Use-After-Free）。
+> **内存泄漏的真实杀伤力与安全边界**：在短命脚本里漏几十字节看不出异样（进程退出时 OS 直接回收整块地址空间）；但在 7×24 长驻服务里，泄漏会导致 RSS 持续上涨直至触发 Linux **OOM Killer 强杀**，若对象还持有文件句柄/锁，则会更快触发 `Too many open files` 或死锁。Rust 的安全红线是**杜绝未定义行为（UB）**，不承诺静态杜绝一切内存泄漏。
 
-**标准破环手段：用 `Weak<T>` 表达“非拥有型引用”**（例如树结构中，父节点用 `Rc<Node>` 拥有子节点，子节点用 `Weak<Node>` 指向父节点）：
+**标准破环手段：用 `Weak<T>` 把“能访问”与“给目标续命”拆开**。`RcBox` 维护两个计数器——**`strong` 决定生死，`weak` 仅记旁观者数量、拦不住对象 `Drop`**。
 
+- **破环铁律**：顺着所有权归属方向用 `Rc`（父 → 子、业务模块 → 对象），反向回指或旁观者用 `Weak`（子 → 父、事件总线/缓存）。
+- **`Weak::new()` 自带空状态**：不需要多包一层 `Option<Weak<T>>`，空弱引用调 `upgrade()` 恒返回 `None`。
 ```rust
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -156,6 +166,8 @@ if let Some(parent) = leaf.parent.borrow().upgrade() {
     println!("parent = {}", parent.value);
 }
 ```
+
+> **类型拆解**：`*leaf.parent.borrow_mut() = Rc::downgrade(&branch);` 中，左侧依次经 `Rc::deref` 取字段、`borrow_mut()` 得 `RefMut<'_, Weak<Node>>`、`*` 经 `DerefMut` 拿到内部 `Weak<Node>` 槽位；右侧 `Rc::downgrade` 返回 `Weak<Node>`，两边类型完全一致。
 
 ---
 
@@ -182,7 +194,11 @@ handle.borrow_mut().push(3); // 通过不可变句柄修改内部 Vec
 assert_eq!(*shared.borrow(), vec![1, 2, 3]);
 ```
 
-**避坑铁律**：尽量让 `Ref` / `RefMut` 守卫的作用域极短（用完立刻释放或显式 `drop(guard)`），**绝不在持有 `borrow_mut()` 期间调用可能再次借用同一个 `RefCell` 的回调函数**；不确定时可用非 panic 版本 `try_borrow()` / `try_borrow_mut()`。
+**避坑铁律**：尽量让 `Ref` / `RefMut` 守卫的作用域极短（用完立刻释放或显式 `drop(guard)`），**绝不在持有 `borrow()` / `borrow_mut()` 期间调用可能重入访问同一个 `RefCell` 的方法或回调**（99% 的运行期 panic 源于跨函数重入）；不确定时可用非 panic 版本 `try_borrow()` / `try_borrow_mut()`。
+
+> **为什么 `Cell` / `OnceCell` 往往优于 `RefCell`？**
+> - **`Cell<T>`** 并非只能放标量（`T: Copy` 用 `get`/`set`，非 `Copy` 用 `set`/`replace`/`take` 整块移进移出），关键是**永远不交出 `&T`/`&mut T` 引用**，因此零计数开销、永不 panic。
+> - **`OnceCell<T>`** 在 `&self` 下**最多写一次**（`get_or_init` / `set`），写入后永久只读；相比 `RefCell<Option<T>>`，它可以直接返回普通引用 `&T` 而非临时 `Ref<'_, T>` 守卫，且同样零借用开销、永不 panic。
 
 ### 2. `Cell<T>` vs `RefCell<T>` 与多线程全景选型
 
@@ -213,3 +229,17 @@ assert_eq!(*shared.borrow(), vec![1, 2, 3]);
 - **`E0614`（无法解引用 `*x`）**：自定义包装类型未实现 `Deref` → 实现 `std::ops::Deref`。
 - **`E0277`（`Rc<T>` / `RefCell<T>` 无法跨线程发送）**：未实现 `Send`/`Sync` → 换用 `Arc<Mutex<T>>` 或 `Arc<RwLock<T>>`（见 `5.1 多线程并发`）。
 - **运行期 `panic: already borrowed: BorrowMutError`**：`RefCell` 同时存在活跃的 `borrow` 与 `borrow_mut` → 缩小守卫作用域、提前 `drop(guard)`，或拆成更细粒度的 `Cell`/`RefCell` 字段。
+
+---
+
+## 七、配套实验（Labs）
+
+本节所有核心对比均配有可运行实验（源码位于仓库 `labs/smart-pointers/`）：
+
+```bash
+cd labs/smart-pointers
+cargo run --bin lab1_refcell     # Trait 锁死 &self 的 Mock、惰性缓存、运行期 panic vs try_borrow_mut
+cargo run --bin lab2_rc_refcell  # Box::clone 状态隔离 vs Rc<RefCell<T>> 多组件共享可变状态
+cargo run --bin lab3_weak        # 双向 Rc 循环引用泄漏（无 Drop 日志）vs Weak 破环正常析构
+cargo run --bin lab4_event_bus   # 事件总线存 Rc 导致幽灵回调 vs 存 Weak 自动清理失效监听器
+```
