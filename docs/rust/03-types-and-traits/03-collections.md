@@ -83,10 +83,12 @@ for x in &mut v {
 
 ## 三、`String`、`&str` 与 UTF-8 边界
 
-### 1. `String` vs `&str` 底层结构
+### 1. `char`、`str`、`&str` 与 `String` 底层结构
 
-- **`String`**（标准库类型）：底层是对 `Vec<u8>` 的零开销封装，额外保证内部字节永远是**合法 UTF-8**。栈上 24 字节头 `(ptr, len, cap)`，拥有堆上字节的所有权。
-- **`&str`**（核心语言切片）：不可变字符串视图，栈上 16 字节胖指针 `(ptr, len)`，不拥有数据——可指向二进制只读段字面量，也可借用 `String` 的全部或局部。
+- **`char`**：单个 Unicode 标量值，固定 **4 字节**（`Copy`）。
+- **`str`**（核心语言类型，DST）：一段连续、合法的 UTF-8 字节本体，**编译期大小未知（`!Sized`）**，无法在栈上预留空间——因此不能直接作为变量、参数或返回值（`fn f() -> str` 直接报 `E0277`），只能藏在指针背后（`&str`、`Box<str>`、`Arc<str>`）。Rust 三大 DST 均为同一规则：`str`、`[T]`、`dyn Trait`。
+- **`&str`**：不可变字符串视图，栈上 16 字节胖指针 `(ptr, len)`，不拥有数据——可指向 `.rodata` 字面量，也可借用 `String` 的全部或局部。
+- **`String`**（标准库类型）：底层是对 `Vec<u8>` 的零开销封装，保证内部永远是合法 UTF-8；栈上 24 字节头 `(ptr, len, cap)`，拥有堆上字节的所有权。
 
 ### 2. 追加、扩容与拼接
 
@@ -123,14 +125,15 @@ let ok = &zh[0..3]; // "你"
 
 ### 4. 字符串选型与开发高频写法
 
-- **类型选型**：只读参数默认用 **`&str`**（别写 `&String`）；需拥有/修改用 **`String`**；不再增删的堆字符串用 **`Box<str>`**（省 8 字节 `cap`）；大多只读偶有修改用 **`Cow<'_, str>`**；路径参数用 `impl AsRef<Path>`。
+- **类型选型**：只读参数默认用 **`&str`**（别写 `&String`）；需拥有/修改用 **`String`**；不再增删的堆字符串用 **`Box<str>`**（省 8 字节 `cap`）；大多只读偶有修改用 **`Cow<'_, str>`**（见 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions)）；路径参数用 `impl AsRef<Path>`。
 - **循环拼大字符串（零多余分配）**：预分配 `String::with_capacity(n)`，配合 `push_str` 或 `std::fmt::Write` 的 `write!(&mut buf, ...)`，避免循环里反复 `format!`。
 - **高频零分配切分 API**：
   - `s.split_once(':')`：拆 `key:value` 返回 `Option<(&str, &str)>`，零分配（远优于 `split().collect::<Vec<_>>()`）。
   - `s.strip_prefix("https://")` / `s.strip_suffix(".rs")`：安全去前后缀。
   - `s.trim()` / `s.lines()`（自动兼容 `\n` 与 `\r\n`）。
   - `s.char_indices()` / `s.floor_char_boundary(max_bytes)`：安全拿边界索引或按字节上限截断不 panic。
-  - 纯 ASCII 协议解析先转 `s.as_bytes()`（`&[u8]`）做 O(1) 下标扫描。
+  - **`s.as_bytes() -> &[u8]`**：零拷贝把字符串视图转为原始字节切片（`ptr`/`len` 原封不动），用于网络发包、哈希计算或按字节下标扫描。
+  - **`s.replace(from, to) -> String`**：只需不可变借用 `&self`，不会原地修改原串，而是在堆上分配并返回替换后的新 `String`。
 
 ### 5. 字符串生态常用第三方 Crate
 

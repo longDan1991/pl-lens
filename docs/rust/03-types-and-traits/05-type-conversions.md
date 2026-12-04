@@ -96,12 +96,36 @@ fn open_file(path: impl AsRef<Path>) {
 }
 ```
 
+- **开箱即用组合**：`AsRef<Path>`（`str`/`String`/`PathBuf`）、`AsRef<str>`（`str`/`String`/`Cow<str>`/`Box<str>`）、`AsRef<[u8]>`（`str`/`String`/`Vec<u8>`/`[u8; N]`）、`AsRef<[T]>`。
+- **能力边界**：仅用于 O(1) 零拷贝视图投影；需要格式化或堆分配的转换（如 `i32 → &str`）不能用 `AsRef`。
+- **防单态化膨胀（薄壳转发模式）**：若泛型函数体很长，外层泛型只调用一次 `.as_ref()` 后立即转发给内部非泛型 `fn inner(p: &Path)`，避免为每种入参类型复制整份机器码。
+
 ### 2. `Borrow<T>`：带哈希/相等一致性的强契约
 
 `Borrow<T>` 签名看起来和 `AsRef<T>` 几乎一样，但多了一条语义铁律：**借用视图 `T` 的 `Hash`、`Eq`、`Ord` 行为必须与原类型完全一致**。
 
-- 正因为 `String` 实现了 `Borrow<str>`（两者的哈希与判等完全一致），`HashMap<String, i32>` 才能直接用 `map.get("Blue")` 传 `&str` 查询，无需先分配临时 `String`。
-- **选型区分**：普通函数参数想兼容多种输入 → 用 **`AsRef<T>`**；编写通用集合容器（如自定义 Map/Set）的查找接口 → 用 **`Borrow<T>`**。
+- **`HashMap::get` 的三步零分配推导**：`pub fn get<Q: ?Sized>(&self, k: &Q) -> Option<&V> where K: Borrow<Q>, Q: Hash + Eq`。调用 `map.get("Blue")` 时，`K = String`、`Q = str`，命中标准库 `String: Borrow<str>`，直接拿 `&str` 算哈希找桶并比较——彻底避免每次查表临时分配 `String`。
+- **业务 Newtype 实战与取舍**：给 `struct UserId(String)` 实现 `Borrow<str>` 后，即可直接用 `&str` 零分配查询 `HashMap<UserId, User>`。若项目中有大量强类型 ID，可用 10 行 `macro_rules!` 批量生成 `Borrow<str>`/`AsRef<str>` 消除样板代码；但需权衡——实现 `Borrow<str>` 后，`OrderId` 转成 `&str` 也能查 `users` 表，若业务要求严格类型隔离且调用方本就持有 `&UserId`，直接不实现 `Borrow<str>` 更安全。
+- **选型区分**：普通函数入参宽进 → 用 **`AsRef<T>`**；集合容器查表键 → 用 **`Borrow<T>`**。
+
+### 3. `Cow<'_, B>`：写时克隆（Clone-on-Write）
+
+`std::borrow::Cow<'a, B>` 是一个二选一枚举：`Borrowed(&'a B)`（零拷贝借用）或 `Owned(<B as ToOwned>::Owned)`（需要修改时才堆分配），且实现 `Deref<Target = B>`，调用方可直接当 `&B` 使用（`'_` 为匿名生命周期占位符）。
+
+```rust
+use std::borrow::Cow;
+
+// 99% 无空格输入零拷贝借用；仅 1% 需替换时才分配新 String（返回 &str 会撞局部悬垂 E0515）
+fn escape_spaces(s: &str) -> Cow<'_, str> {
+    if !s.contains(' ') {
+        Cow::Borrowed(s)
+    } else {
+        Cow::Owned(s.replace(' ', "%20"))
+    }
+}
+```
+
+- **三大刚需场景**：① `String::from_utf8_lossy(&[u8]) -> Cow<'_, str>`（合法 UTF-8 零拷贝，遇非法字节才替换）；② `serde` 零拷贝解析（无转义字符串直接切片借用）；③ 结构体字段兼顾静态默认值与动态覆盖（`Cow<'static, str>`）。
 
 ---
 
@@ -109,7 +133,7 @@ fn open_file(path: impl AsRef<Path>) {
 
 在赋值、传参、返回等明确知道目标类型的位置，编译器会自动执行以下几类安全的隐式转换：
 
-- **`Deref` 强制转换**：类型实现 `Deref<Target = U>` 时，`&T` 自动转为 `&U`（可链式传递），例如 `&String → &str`、`&Vec<T> → &[T]`、`&Box<T> → &T`（详见 `4.3 智能指针`）。
+- **`Deref` 强制转换**：类型实现 `Deref<Target = U>` 时，在明确知道目标类型的**强制转换点**（函数实参、显式类型绑定、返回值、结构体字段）自动链式转换。例如 `&String → &str` 直接将 24B `(ptr, len, cap)` 剥掉 `cap` 投影为 16B `(ptr, len)`，零拷贝零分配（详见 [4.3 智能指针](/rust/04-memory/03-smart-pointers)）。
 - **定长数组转动态切片（Unsized Coercion）**：`&[T; N] → &[T]`，因此 `fn sum(s: &[i32])` 可以直接接 `&[1, 2, 3]`。
 - **具体类型转 Trait 对象**：`&Post → &dyn Summary`、`Box<Post> → Box<dyn Summary>`。
 - **可变性降级**：`&mut T → &T`（独占可变引用可安全降级为只读共享引用，反之绝对不行）。

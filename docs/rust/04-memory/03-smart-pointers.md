@@ -118,6 +118,7 @@ let b = Rc::clone(&a);                   // strong_count = 2（仅计数 +1，�
 
 - **惯用 `Rc::clone(&a)` 而非 `a.clone()`**：两者行为完全相同，但 `Rc::clone` 在代码审阅时一目了然——它只是 O(1) 整数加 1，不是昂贵的深拷贝。
 - **两大限制**：① **`Rc<T>` 仅提供只读访问（`&T`）**，防止多所有者同时修改引发别名冲突；② **`Rc<T>` 仅限单线程**（计数是非原子的，跨线程编译直接报错，多线程请用 `Arc<T>`）。
+- **多线程兄弟 `Arc<T>`（Atomically Reference Counted）**：用 CPU 原子指令增减计数，支持跨线程共享；常见组合 **`Arc<dyn Trait>`** 即“堆分配 + 16B 胖指针动态分发 + 多线程共享所有权”。
 
 ### 2. `Rc<T>` vs `Box<T>` / `&T`，以及 `Rc::drop` 的两层析构
 
@@ -193,6 +194,11 @@ let handle = Rc::clone(&shared);
 handle.borrow_mut().push(3); // 通过不可变句柄修改内部 Vec
 assert_eq!(*shared.borrow(), vec![1, 2, 3]);
 ```
+
+- **为什么 `Rc<RefCell<T>>` 要包两层？** 这是按需付费的正交拆解——**外层管“谁拥有”（`Rc`/`Arc`），内层管“怎么改”（`Cell`/`RefCell`/`Mutex`/`RwLock`）**。反写 `RefCell<Rc<T>>` 语义完全不同：它只是独占一个盒子、允许把里面的指针整体换成指向另一份只读数据，既不能共享盒子也改不了原对象字段。
+- **并发与异步红线**：
+  - **多线程并行**：把 `Rc<RefCell<T>>` 跨线程发送会直接编译报错 `E0277`，必须换 **`Arc<Mutex<T>>`** / `Arc<RwLock<T>>`。
+  - **单线程异步**：在 `async fn` 中可以安全使用 `Rc<RefCell<T>>`，但 **`borrow_mut()` 守卫绝不能跨越 `.await`**（应包在独立 `{ ... }` 块内提前释放），否则挂起期间另一任务重入立刻触发运行期 panic。
 
 **避坑铁律**：尽量让 `Ref` / `RefMut` 守卫的作用域极短（用完立刻释放或显式 `drop(guard)`），**绝不在持有 `borrow()` / `borrow_mut()` 期间调用可能重入访问同一个 `RefCell` 的方法或回调**（99% 的运行期 panic 源于跨函数重入）；不确定时可用非 panic 版本 `try_borrow()` / `try_borrow_mut()`。
 

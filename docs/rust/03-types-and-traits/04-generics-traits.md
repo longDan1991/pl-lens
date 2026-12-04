@@ -139,7 +139,7 @@ impl Summary for Post {
 }
 ```
 
-> **高频踩坑**：调用某个类型的 Trait 方法时，**必须把该 Trait 本身 `use` 引入当前作用域**，仅引入结构体类型是不够的。
+> **作用域、链式调用与重名解析**：调用某类型的 Trait 方法时，**必须把该 Trait `use` 引入当前作用域**；引入后即可零入侵地在原结构体上 `.` 链式调用（只要上一步返回值也实现了下一步方法）。结构体固有方法（`impl Foo`）优先级高于 Trait 方法；若两个 Trait 存在同名方法，用全限定语法 `TraitA::foo(&x)` 消歧。
 
 ### 2. 一致性（Coherence）与孤儿规则（Orphan Rule）
 
@@ -282,6 +282,8 @@ struct User { name: String }
 #[derive(Copy, Clone)] // 纯栈小数据，赋值自动按位拷贝不 Move（Copy 要求先有 Clone）
 struct Tick { price: i64, qty: u32 }
 ```
+
+> **Supertrait 冒号语法**：标准库定义 `pub trait Copy: Clone {}` 里的冒号**不是 OOP 继承**（Trait 无字段、不复用内存布局），而是**前置约束**（等价于 `where Self: Clone`）——任何实现 `Copy` 的类型必须先实现 `Clone`。多重前置约束用 `+` 连接（如 `pub trait Ord: Eq + PartialOrd`）。
 
 ### 3. 相等、排序与哈希：`PartialEq` / `Eq` / `PartialOrd` / `Ord` / `Hash`
 
