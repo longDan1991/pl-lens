@@ -127,7 +127,7 @@ export default defineConfig({
         },
         {
           text: '5. 多线程',
-          collapsed: true,
+          collapsed: false,
           items: [
             { text: '5.1 多线程并发', link: '/rust/05-concurrency/01-threads' }
           ]
