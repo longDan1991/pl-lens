@@ -12,9 +12,9 @@
 | 书目 | 路径 | 当前进度 | 定位 |
 |---|---|---|---|
 | **PL 总书** | `docs/pl/` | `0.1`、`0.2`、`0.3 编译器与 LLVM` 已发布 | 跨语言横向对比与低延迟系统主线 |
-| **Rust 专书** | `docs/rust/` | **已完成 11 / 24 篇**（模块 1–3、`4.1`–`4.3`、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
-| **Linux 专书** | `docs/linux/` | `01 内存全链路` 已发布 | 硬件与操作系统内核交界层 |
-| **编程通识** | `docs/cs/` | `01 Unicode 与 UTF-8`、`02 哈希表与 HashDoS` 已发布 | 跨语言通用底层计算机科学通识 |
+| **Rust 专书** | `docs/rust/` | **已完成 15 / 27 篇**（模块 1–5、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
+| **Linux 专书** | `docs/linux/` | `01 内存全链路`、`02 进程、线程与调度器` 已发布 | 硬件与操作系统内核交界层 |
+| **编程通识** | `docs/cs/` | `01 Unicode 与 UTF-8`、`02 哈希表与 HashDoS`、`03 事务与并发控制` 已发布 | 跨语言通用底层计算机科学通识 |
 | **C++ / Go / Python 专书** | `docs/{cpp,go,python}/` | 仅概览占位 | 规划中 |
 
 ### Rust 专书已完成篇目（11 篇）
@@ -48,6 +48,7 @@
 | 7 | **7.3 模式语法**<br>`docs/rust/07-paradigms-and-low-level/03-patterns.md` | Ch 19 | 所有可用位置、可反驳性（Refutability）、完整解构语法（守卫、范围、`@` 绑定、`ref`、`..`）收束速查 |
 | 8 | **7.4 Unsafe 与 FFI**<br>`docs/rust/07-paradigms-and-low-level/04-unsafe-ffi.md` | Ch 20.1 | **哲学：安全边界与 Soundness 契约**；5 种超能力、裸指针与别名规则（Stacked Borrows 直觉）、UB 红线、`MaybeUninit`/`PhantomData`、`#[repr(C)]` 与 `extern "C"` |
 | 9 | **7.5 高级类型与宏**<br>`docs/rust/07-paradigms-and-low-level/05-advanced-types-macros.md` | Ch 20.2, 20.3, 20.5 | 关联类型 vs 泛型、默认泛型与运算符重载、UFCS、Supertrait、DST（`?Sized`）、Never `!`、`macro_rules!` 卫生性与三类过程宏原理（若篇幅偏重可就地拆成 `7.5` + `7.6`） |
+| 9.5 | **7.6 标准库与编译器边界**<br>`docs/rust/07-paradigms-and-low-level/06-std-and-compiler.md` | 扩展专题 | `core`/`alloc`/`std` 三层架构与 `no_std`、`#[lang]` 语言项编译器特权、`auto trait`、`prelude` 与纯库 Trait 边界 |
 | 10 | **8.1 错误处理**<br>`docs/rust/08-engineering/01-error-handling.md` | Ch 9 | **哲学：错误即值 vs 异常机制**；`panic!`（unwind vs abort）、`Result`/`Option` 组合子、`?` 与 `From` 脱糖、库用 `thiserror` / 应用用 `anyhow` 分层约定 |
 | 11 | **8.2 自动化测试**<br>`docs/rust/08-engineering/02-testing.md` | Ch 11 | 单元 / 集成 / 文档测试边界与常用属性，跳过基础科普 |
 | 12 | **8.3 模块与 Crate**<br>`docs/rust/08-engineering/03-modules.md` | Ch 7 | 去掉餐厅长示例，直给模块树、路径、文件映射与可见性（`pub(crate)`/`super`） |

@@ -129,7 +129,9 @@ export default defineConfig({
           text: '5. 多线程',
           collapsed: false,
           items: [
-            { text: '5.1 多线程并发', link: '/rust/05-concurrency/01-threads' }
+            { text: '5.1 线程模型与通道', link: '/rust/05-concurrency/01-threads' },
+            { text: '5.2 共享状态与同步原语', link: '/rust/05-concurrency/02-sync-primitives' },
+            { text: '5.3 并发常用第三方库', link: '/rust/05-concurrency/03-concurrency-crates' }
           ]
         },
         {
@@ -148,7 +150,8 @@ export default defineConfig({
             { text: '7.2 OOP 与动态分发', link: '/rust/07-paradigms-and-low-level/02-oop-dispatch' },
             { text: '7.3 模式语法', link: '/rust/07-paradigms-and-low-level/03-patterns' },
             { text: '7.4 Unsafe 与 FFI', link: '/rust/07-paradigms-and-low-level/04-unsafe-ffi' },
-            { text: '7.5 高级类型与宏', link: '/rust/07-paradigms-and-low-level/05-advanced-types-macros' }
+            { text: '7.5 高级类型与宏', link: '/rust/07-paradigms-and-low-level/05-advanced-types-macros' },
+            { text: '7.6 标准库与编译器边界', link: '/rust/07-paradigms-and-low-level/06-std-and-compiler' }
           ]
         },
         {
@@ -184,7 +187,8 @@ export default defineConfig({
           text: 'Linux 专书',
           items: [
             { text: '概览', link: '/linux/' },
-            { text: '01 内存全链路', link: '/linux/01-memory-hardware-to-vma' }
+            { text: '01 内存全链路', link: '/linux/01-memory-hardware-to-vma' },
+            { text: '02 进程、线程与调度器', link: '/linux/02-process-thread-scheduler' }
           ]
         }
       ],
@@ -194,7 +198,8 @@ export default defineConfig({
           items: [
             { text: '概览', link: '/cs/' },
             { text: '01 Unicode 与 UTF-8', link: '/cs/01-unicode-and-utf8' },
-            { text: '02 哈希表与 HashDoS', link: '/cs/02-hashmap-swisstable-hashdos' }
+            { text: '02 哈希表与 HashDoS', link: '/cs/02-hashmap-swisstable-hashdos' },
+            { text: '03 事务与并发控制', link: '/cs/03-transactions-and-concurrency-control' }
           ]
         }
       ]

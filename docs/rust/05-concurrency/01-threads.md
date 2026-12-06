@@ -1,25 +1,40 @@
-# 5.1 多线程并发
+# 5.1 线程模型与通道
 
-> **对应原书**：Ch 16（Fearless Concurrency）
+> **对应原书**：Ch 16.1–16.2、Ch 16.4（Threads、Message Passing、`Send`/`Sync`）
 
-**核心结论**：Rust 语言核心里**没有内置线程调度器，也没有 `synchronized` / `go` 关键字**。所谓的“无畏并发（Fearless Concurrency）”，本质上是把第 4 章的**所有权 + 借用规则**与两个零开销标记 Trait（`Send` / `Sync`）延伸到多线程边界——在**编译期 100% 消灭数据竞争（Data Race）**。
-
----
-
-## 一、设计哲学：并发是库，不是语言特权
-
-- **机制与策略分离**：操作系统线程（`std::thread`）、通道（`std::sync::mpsc`）、互斥锁（`Mutex`）全部在标准库或第三方 Crate（`rayon`、`crossbeam`、`parking_lot`）中实现；编译器只负责执行 `Send` / `Sync` 与生命周期检查。
-- **看清“无畏并发”的红线**（编译期保什么、不保什么）：
-  - **编译期 100% 消灭数据竞争（Data Race）**：两个线程并发访问同一内存地址、至少一个是写、且没有同步手段 → **绝不可能通过编译**。
-  - **编译期不消灭逻辑竞态（Race Condition）与死锁（Deadlock）**：线程执行先后顺序导致的业务错乱、以及 AB-BA 互相持锁等待，依然属于安全代码（不会导致 UB），需要靠架构设计与加锁规范规避。
+**核心结论**：Rust 语言核心里**没有内置线程调度器，也没有 `go` / `synchronized` 关键字**。所谓的“无畏并发（Fearless Concurrency）”，本质上是把第 4 章的所有权、借用规则与两个标记 Trait（`Send` / `Sync`）延伸到多线程边界——在**编译期 100% 消灭数据竞争（Data Race）**。
 
 ---
 
-## 二、线程模型：`thread::spawn` vs `thread::scope`
+## 一、设计哲学与线程模型
 
-Rust 标准库采用 **1:1 OS 线程模型**（1 个 Rust 线程 = 1 个操作系统原生线程），零运行时开销。
+### 1. 并发是库，不是语言特权
 
-### 1. `thread::spawn`：独立存活的后台线程
+操作系统线程（`std::thread`）、通道（`std::sync::mpsc`）、锁与原子类型全部在标准库或第三方 Crate 中实现；编译器只负责执行所有权、`Send`/`Sync` 与生命周期检查。
+
+看清“无畏并发”的红线：
+- **编译期 100% 消灭数据竞争（Data Race）**：两个线程并发访问同一内存地址、至少一个是写、且没有同步手段 → **绝不可能通过编译**。
+- **编译期不消灭逻辑竞态（Race Condition）与死锁（Deadlock）**：执行时序导致的业务错乱、以及 AB-BA 互相持锁等待，不会触发未定义行为（UB），仍需靠架构与加锁规范规避。
+
+### 2. 1:1 OS 线程模型与历史取舍
+
+“X:Y 线程模型”描述语言级执行单元与操作系统内核线程的映射比例：
+
+| 模型 | 映射关系 | 特点与代表 |
+|---|---|---|
+| **1:1** | 1 语言线程 = 1 OS 线程 | 零运行时、原生多核、C FFI 零切栈；单线程栈大（默认约 2–8 MB）。代表：Rust `std::thread`、C/C++ |
+| **M:1** | M 用户态任务 → 1 OS 线程 | 切换极快（纳秒级）、零锁；无法利用多核，阻塞调用会拖死整进程。代表：Node.js、Python `asyncio` |
+| **M:N** | M 轻量任务 → N OS 线程 | 兼顾百万并发与多核；需内置调度器与网络轮询器。代表：Go `goroutine`、Rust `tokio` |
+
+Rust 1.0 之前曾内置过 M:N 绿色线程（`libgreen`），但在 1.0 发布前被彻底移除——作为系统级语言，Rust 拒绝让 CLI、嵌入式和 FFI 程序背负隐性运行时税。因此标准库坚持 **1:1 零运行时线程**，高并发 I/O 则交由第 6 章的**无栈 `Future` + 生态 M:N 运行时（如 `tokio`）**按需插拔。
+
+> OS 内核如何划分进程/线程、如何调度与执行上下文切换，详见 [Linux 02：进程、线程与调度器](/linux/02-process-thread-scheduler)。
+
+---
+
+## 二、`thread::spawn`、`thread::scope` 与闭包 `move`
+
+### 1. `thread::spawn` 与 `move` 闭包的底层脱糖
 
 ```rust
 use std::thread;
@@ -33,12 +48,18 @@ let handle = thread::spawn(move || {
 let total = handle.join().expect("worker panicked");
 ```
 
-- **为什么必须写 `move` 且要求 `F: 'static`？** 子线程的存活时间在编译期无法保证短于当前函数，因此闭包绝不能借用当前栈帧的局部变量（见 [4.4 `T: 'static`](/rust/04-memory/04-lifetimes#三、t-static-vs-static-t最高频的认知误区)）；必须用 `move` 转移所有权（或传 `Arc<T>`）。
-- **主线程退出会直接终止所有未 `join` 的子线程**；`JoinHandle::join()` 返回 `thread::Result<T>`，既拿回返回值，也捕获子线程 `panic`。
+写到这里，初学者常会产生两个直觉疑问：
 
-### 2. `thread::scope`（Rust 1.63+）：零拷贝借用栈数据
+- **`move ||` 内部没有新变量在接，所有权到底移到哪去了？**
+  Rust 里**每个闭包（无论是否写 `move`）都会被编译器脱糖成一个匿名结构体**。不写 `move` 时，编译器按“最小权限原则”生成借用字段（只读生成 `&'a T`、修改生成 `&'a mut T`、消费才生成 `T`）；加上 `move` 后，编译器强制将闭包内用到的外层变量**按值装进这个匿名结构体的隐藏字段**。因此非 `Copy` 变量（`Vec`、`String`）移入后外层立刻失效（`E0382`），而 `Copy` 变量（`i32`、函数指针 `fn()`）只是按位拷贝，外层照常可用（普通 `fn` 函数位于只读 `.text` 段，根本不被捕获；只有捕获了非 `Copy` 状态的闭包变量才会在 `move` 后失效）。
+- **堆数据又不会重新分配，Move 到底有什么关系？**
+  Move 确实零堆拷贝（只搬运栈上 24B 控制头），但它转移的是**唯一的 `drop` 释放权与写入权**。如果不剥夺外层使用权，主线程与子线程就会各自 `drop` 引发 Double Free、或主线程先退出释放导致子线程 Use-After-Free。若内外都需要访问同一份数据，应先用 `Arc::clone(&data)` 复制一个轻量句柄再 `move` 给子线程。
 
-如果你只是想把当前函数里的一块数据切分给多个线程并行算完再汇总，用 `thread::spawn` 会被迫包 `Arc` 或深拷贝。**`thread::scope` 保证在作用域结束前自动 `join` 所有子线程**，因此编译器放行子线程直接借用外层栈帧变量：
+### 2. `thread::scope`：零拷贝借用当前栈帧
+
+`thread::spawn` 的签名要求 `F: Send + 'static`——因为编译器无法保证子线程在当前函数退出前结束（哪怕中途提前 `return` 或 `panic`），所以禁止闭包里装任何短命借用。
+
+如果你只是做 **fork-join 并行计算**（把当前函数里的数据分片算完再汇总），Rust 1.63+ 提供的 **`std::thread::scope`** 能在离开作用域前**强制自动 `join` 所有子线程**，从而放行子线程零拷贝借用外层栈数据：
 
 ```rust
 use std::thread;
@@ -47,124 +68,106 @@ let data: Vec<u64> = (1..=1000).collect();
 let sum: u64 = thread::scope(|s| {
     let mut handles = Vec::new();
     for chunk in data.chunks(250) {
-        // 直接借用 &[u64]，零 Arc、零 clone
+        // chunk 本身就是 &[u64] 借用，直接跨线程读取，零 Arc、零 clone
         handles.push(s.spawn(move || chunk.iter().sum::<u64>()));
     }
     handles.into_iter().map(|h| h.join().unwrap()).sum()
 });
 ```
 
-> **选型铁律**：能用 `thread::scope`（fork-join 并行计算）优先用 `scope`；需要长期驻留后台的守护线程才用 `thread::spawn`。纯数据并行迭代（如并行 `map`/`filter`/`sort`）直接上生态标配 **`rayon`**（把 `.iter()` 改为 `.par_iter()`）。
+这段代码里藏着**两道缺一不可的防线**：
+1. **`for` 循环里为什么能多次 `move` `chunk`，且必须写 `move`？**
+   每轮循环都会新建一个独立的局部变量 `chunk`（所以从未对同一变量 Move 两次）。如果不写 `move`，闭包会借用单轮循环栈槽位（`&&[u64]`），本轮 `}` 结束时槽位销毁即报 `E0373`；写了 `move`，闭包把 16B 切片胖指针 `&'env [u64]` 直接搬进结构体，脱开对循环变量的依赖。
+2. **既然 `chunk` 已经 `move` 进闭包了，为什么换成 `thread::spawn` 还是不行？**
+   `chunk` 只是一张指向外层 `data` 的借条，把借条搬进子线程**留不住外层的 `data` 本体**。只有 `thread::scope` 保证“房东 `data` 拆房子前，所有子线程必须退房（自动 `join`）”，编译器才敢放行。
+
+> **选型铁律**：fork-join 短期并行优先 `thread::scope`（数据并行迭代直接用 `rayon`，见 [5.3](/rust/05-concurrency/03-concurrency-crates)）；长期后台守护线程用 `thread::spawn`。
 
 ---
 
 ## 三、消息传递：`mpsc` 通道与背压
 
-`std::sync::mpsc`（Multiple Producer, Single Consumer）允许多个发送端（`Sender` 通过 `.clone()` 复制）向单个接收端（`Receiver`）发消息。
+### 1. 通用原理与 `channel` vs `sync_channel`
+
+剥离性能优化细节，所有进程内通道（Rust `mpsc`、Go `chan`、Java `BlockingQueue`）的通用原理只有三件事：
+1. **堆上共享缓冲空间**：`tx`（`Sender`）和 `rx`（`Receiver`）表面是两个独立变量，底层共同持有指向堆上同一块 `Channel<T>` 共享内存的指针（权限隔离：前者只发可 `clone`，后者只收不可 `clone`）。
+2. **原子操作协调顺序**：多生产者通过原子游标抢占槽位，写完数据后才标记可读（Rust 1.67+ 底层采用 `crossbeam-channel` 的无锁环形队列引擎）。
+3. **OS 挂起与唤醒**：队列空（或有界队列满）时，线程通过 Linux `futex` 交出 CPU 休眠（0% CPU，非空转），等对端写入或腾位后再精准唤醒（挂起物理机制见 [Linux 02](/linux/02-process-thread-scheduler)）。
+
+标准库 `std::sync::mpsc`（多生产者、单消费者）提供两种构造方式，核心区别在于**缓冲区有没有容量上限**：
+
+| 构造方式 | 缓冲形态 | `send()` 是否阻塞 | 适用场景 |
+|---|---|---|---|
+| `mpsc::channel()` | 无界分段队列 | 永不阻塞 | 消息总量已知且有限（生产快过消费时易 OOM） |
+| `mpsc::sync_channel(bound)` | 定长数组（上限 `bound` 条） | 队列满时阻塞生产者 | **持续任务流首选**，天然背压限流 |
+
+> **澄清常见误解**：`bound` 限制的是**缓冲区里最多能暂存多少条未读消息**，**不是**限制 `tx.clone()` 的个数。特别地，`sync_channel(0)` 表示零缓冲“汇合通道”——生产者调用 `send()` 会直接阻塞，直到消费者 `recv()` 当面取走。
+
+### 2. 所有权转移、消费循环与优雅停机
 
 ```rust
 use std::sync::mpsc;
 use std::thread;
 
-// 优先选有界通道 sync_channel(bound)：队列满时 send 阻塞生产者，形成自然背压
-let (tx, rx) = mpsc::sync_channel::<String>(16);
+let (tx, rx) = mpsc::sync_channel::<String>(2);
 
 let tx1 = tx.clone();
 thread::spawn(move || {
     let msg = String::from("job-1");
-    tx1.send(msg).unwrap(); // msg 所有权被 Move 进通道，发完后本线程不能再改它
+    tx1.send(msg).unwrap(); // 所有权 Move 进通道，发完后本线程再也改不了 msg
 });
 
-drop(tx); // 必须释放主线程手里多余的原始 tx，否则下方 for 循环永不退出
+// 必须释放主线程保留的原始 tx！否则下方 for 循环永久阻塞
+drop(tx);
 
 for job in rx {
     println!("processed: {job}");
 }
 ```
 
-- **所有权即同步**：`tx.send(val)` 会消费 `val` 的所有权，彻底杜绝“把对象发给消费线程后，生产线程又回头修改”的经典并发 Bug。
-- **无界 `channel()` vs 有界 `sync_channel(n)`**：生产慢于消费时，无界队列会悄悄堆满内存直至 OOM；**工程上优先用有界通道制造背压（Backpressure）**。
-- **优雅停机铁律**：当所有 `Sender`（包括主线程未用到的原始 `tx`）全部 `Drop` 后，`rx.recv()` 返回 `Err`、`for msg in rx` 自动结束。
-- **生态替代**：标准库 `mpsc` 仅支持单消费者且不支持 `select!` 多路复用；需要 MPMC（多生产者多消费者）或高性能通道时，直接换 **`crossbeam-channel`** 或 **`flume`**。
+- **为什么遍历 `rx` 就是“消费”？** `for job in rx` 是 `IntoIterator` 语法糖，每轮迭代底层调用一次阻塞的 `rx.recv().ok()`——把消息从缓冲区**永久出队、腾出槽位并转移所有权**（若只需非阻塞清空当前积压，用 `rx.try_iter()`）。
+- **为什么必须 `drop(tx)`？** 堆上 `Channel<T>` 维护着 `sender_count` 原子计数。缓冲区暂时为空时，`rx` 靠它判断“是继续挂起等新消息，还是彻底退出”。只有当**缓冲区彻底清空且所有 `tx`（含主线程原始 `tx`）全部 `drop` 使计数归零**，`recv()` 才返回 `Err`，`for` 循环干净退出。
+
+> **辨析 Go 名言与分片并行**：“不要通过共享内存来通信，而要通过通信来共享内存”反对的是用散落的锁与共享可变变量协调流程。前面 `thread::scope` + `data.chunks()` 属于**纯只读分片 + 返回值汇总**，无写竞争、无锁，完全不违背这一理念；且通道本身底层也是用共享内存 + 原子操作 + OS 挂起实现的，工程上应按场景选用（任务流水线/背压用通道，只读分片与高频计数直接共享）。
 
 ---
 
-## 四、共享状态：`Arc<Mutex<T>>`、锁中毒与无锁原子
+## 四、`Send` 与 `Sync`：编译期并发通行证
 
-与 [4.3 智能指针](/rust/04-memory/03-smart-pointers) 中的单线程组合 `Rc<RefCell<T>>` 完全正交对应：多线程共享可变状态把外层换成 **`Arc`**（原子引用计数）、内层换成 **`Mutex` / `RwLock`**。
+编译器本身并不硬编码认识 `Rc`、`Arc`、`Mutex`，而是靠 `std::marker` 下的两个零方法标记 Trait——**`Send` 与 `Sync`**——在编译期查证放行（编译器如何通过 `auto trait` 与 `#[lang]` 支持它们，详见 `7.6 标准库与编译器边界`）：
 
-### 1. `Mutex<T>` 与 RAII 守卫
+- **`T: Send`（“能快递”）**：类型 `T` 的**所有权可以安全移交（Move）**给另一个线程（`thread::spawn`、`mpsc::send` 要求此证）。
+- **`T: Sync`（“能围观”）**：多个线程可以**同时持有 `&T`** 安全访问（`Arc<T>` 跨线程共享、`thread::scope` 借用要求此证）。数学上精确等价于 **`&T: Send`**（能把只读引用快递给别人，自己就允许被多人围观）。
 
-与其他语言把“锁对象”和“被保护的数据”分开不同，Rust 的 **`Mutex<T>` 直接包裹住数据 `T`**——不先调用 `.lock()` 拿到守卫 `MutexGuard<'_, T>`，语法上根本碰不到里面的数据。
+### 自动推导与三大典型反例
 
-```rust
-use std::sync::{Arc, Mutex};
+业务结构体**无需手写** `impl Send/Sync`：只要所有字段合规就自动发证；只要混入一个违规字段（“一粒老鼠屎”），整个结构体立刻失去通行证并触发 `E0277`：
 
-let counter = Arc::new(Mutex::new(0));
-{
-    let mut guard = counter.lock().unwrap();
-    *guard += 1;
-} // guard 离开作用域自动 Drop 并解锁，杜绝忘记 unlock
-```
-
-- **缩短临界区**：锁内只做纯内存读写，绝不在持有 `MutexGuard` 时做磁盘/网络 I/O 或调用外部回调；需要提前释放时显式 `drop(guard)`。
-- **规避 AB-BA 死锁**：同时需要两把锁（如账户 A 向 B 转账）时，**强制按全局固定顺序加锁**（例如永远先锁 `id` 较小的账户）。
-
-### 2. 锁中毒（Lock Poisoning）
-
-如果某个线程在持有 `MutexGuard` 期间发生 `panic!`，数据可能正处于“改了一半”的损坏状态。`std::sync::Mutex` 会将锁标记为 **Poisoned**，后续线程调 `.lock()` 将收到 `Err(PoisonError)`：
-
-- **默认策略**：直接 `.lock().unwrap()` 让故障快速传播，避免静默使用脏数据；
-- **受控恢复**：若确认可以清理/回滚现场，调用 `poisoned.into_inner()` 取回守卫继续处理。
-
-> 第三方库 **`parking_lot::Mutex`** 默认不做锁中毒（直接返回守卫，无 `Result` 解包样板），体积更小、竞争性能通常优于标准库。
-
-### 3. 共享同步原语选型速查
-
-- **`Atomic*`（`AtomicBool`/`AtomicUsize` 等）**：纯标量计数与状态标志，CPU 硬件原子指令无锁执行；常用内存序：**纯计数用 `Ordering::Relaxed`**，跨线程发布/读取配套数据用 **`Release` / `Acquire`**，拿不准一律用最安全的 **`SeqCst`**。
-- **`Mutex<T>`**：通用多线程共享可变状态（首选默认）。
-- **`RwLock<T>`**：极度读多写少且读临界区非极短时使用（写饥饿风险高于 `Mutex`，短临界区往往不如 `Mutex` 快）。
-- **`OnceLock<T>` / `LazyLock<T>`**：线程安全的单次惰性初始化（全局配置、正则）。
-
----
-
-## 五、`Send` 与 `Sync`：编译期并发防线
-
-这两个定义在 `std::marker` 下的 **Auto Trait**（零方法、由编译器自动推导）构成了 Rust 并发安全的全部基石：
-
-- **`T: Send`**：类型 `T` 的**所有权可以安全转移（Move）到另一个线程**。
-- **`T: Sync`**：类型 `T` 可以被**多个线程同时通过不可变引用 `&T` 共享**——精确等价于 **`&T: Send`**。
-
-### 自动推导与常见破坏条件
-
-只要结构体/枚举的**所有字段**都是 `Send`（或 `Sync`），该类型就自动是 `Send`（或 `Sync`）；只要混入以下任意一种类型就会立刻破坏推导：
-
-| 类型 | `Send` | `Sync` | 原因 |
+| 类型 | `Send` | `Sync` | 吊销原因与直觉 |
 |---|---|---|---|
 | `i32`、`String`、`Vec<T>` | ✅ | ✅ | 拥有独立数据，只读共享无内部可变 |
-| `Rc<T>` | ❌ | ❌ | 引用计数非原子，跨线程增减会数据竞争 |
-| `Cell<T>` / `RefCell<T>` | ✅（若 `T: Send`） | ❌ | 可整块 Move 走，但内部无锁可变，不能多线程共享 `&T` |
+| `Rc<T>` | ❌ | ❌ | 计数非原子，跨线程 `clone`/`drop` 会导致计数错乱或 Double Free |
+| `Cell<T>` / `RefCell<T>` | ✅（若 `T: Send`） | ❌ | **能快递**（整体移走后仍是单线程独占），**不能围观**（多线程 `&RefCell` 并发 `borrow_mut()` 引发 UB） |
 | `MutexGuard<'_, T>` | ❌ | ✅（若 `T: Sync`） | OS 互斥锁契约要求“哪个线程加锁，必须由哪个线程解锁” |
-| `*const T` / `*mut T` | ❌ | ❌ | 裸指针无安全保证，默认禁跨线程（需在 `unsafe impl` 显式承诺） |
-| `Mutex<T>` | ✅（若 `T: Send`） | ✅（若 `T: Send`） | **互斥锁能把非 `Sync` 的 `T`（如 `RefCell`）包装成 `Sync`** |
+| `*const T` / `*mut T` | ❌ | ❌ | 裸指针无安全保证，默认禁跨线程 |
+| `Mutex<T>` | ✅（若 `T: Send`） | ✅（若 `T: Send`） | 互斥锁保证同一时刻仅一线程访问内部，可把非 `Sync` 的 `T` 重新“洗白”为 `Sync` |
 
 ---
 
-## 六、配套实验（Labs）与高频报错速查
+## 五、配套实验与高频报错速查
 
 ### 1. 配套实验（`labs/concurrency/`）
 
 ```bash
 cd labs/concurrency
-cargo run --bin lab1_scoped_parallel        # thread::spawn E0597 vs thread::scope 零拷贝并行聚合
-cargo run --bin lab2_channel_pipeline       # sync_channel 有界背压、所有权转移与 drop(tx) 优雅停机
-cargo run --bin lab3_mutex_poison_deadlock  # Mutex vs Atomic、锁中毒恢复与固定序防 AB-BA 死锁
-cargo run --bin lab4_send_sync_matrix       # Send / Sync 编译期静态断言体检（含 4 组 E0277 反例）
+cargo run --bin lab1_scoped_parallel   # thread::spawn E0597 vs thread::scope 零拷贝分片并行
+cargo run --bin lab2_channel_pipeline  # sync_channel(2) 有界背压、所有权转移与 drop(tx) 优雅退出
+cargo run --bin lab4_send_sync_matrix  # Send / Sync 编译期静态断言体检（含 4 组 E0277 反例）
 ```
 
 ### 2. 高频报错速查
 
-- **`E0373`（closure may outlive the current function）**：`thread::spawn` 闭包借用了局部变量 → 闭包前加 `move`，必要时配合 `Arc::clone`。
-- **`E0597`（borrowed value does not live long enough）**：跨 `thread::spawn` 传了栈上切片/引用 → 改为 `thread::scope`，或移交所有权（`Vec`/`String`/`Arc`）。
-- **`E0277`（`Rc<T>` / `RefCell<T>` cannot be sent/shared between threads safely）**：单线程智能指针越界到多线程 → `Rc` 换 `Arc`，`RefCell` 换 `Mutex` / `RwLock`。
-- **程序卡死不退出**：检查 `mpsc` 消费端循环前是否忘了 `drop(tx)`（主线程保留的原始发送端），或是否存在多把锁加锁顺序不一致导致的 AB-BA 死锁。
+- **`E0373`（closure may outlive the current function）**：闭包借用了局部或单轮循环变量 → 闭包前加 `move`，必要时配合 `Arc::clone`。
+- **`E0597`（borrowed value does not live long enough）**：跨 `thread::spawn` 传了栈上引用 → 改为 `thread::scope`，或移交所有权（`Vec`/`String`/`Arc`）。
+- **`E0277`（cannot be sent / shared between threads safely）**：结构体中混入了 `!Send`/`!Sync` 类型 → 按报错定位字段，把 `Rc` 换 `Arc`、`RefCell` 换 `Mutex`/`RwLock`。
+- **消费循环卡死不退出**：检查 `for job in rx` 前是否漏掉了主线程手里多余的 `drop(tx)`。

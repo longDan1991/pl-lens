@@ -75,6 +75,15 @@ struct Account {
     balance: Mutex<i64>,
 }
 
+// 反例：不按顺序加锁（先锁 from 再锁 to）会导致 AB-BA 死锁：
+// t1 执行 A->B（先占 A 等 B），同时 t2 执行 B->A（先占 B 等 A）-> 永久卡死
+// fn transfer_deadlock(from: &Account, to: &Account, amount: i64) {
+//     let mut g_from = from.balance.lock().unwrap();
+//     let mut g_to = to.balance.lock().unwrap();
+//     *g_from -= amount;
+//     *g_to += amount;
+// }
+
 fn transfer(from: &Account, to: &Account, amount: i64) {
     if from.id == to.id {
         return;
