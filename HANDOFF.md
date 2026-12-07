@@ -12,8 +12,8 @@
 | 书目 | 路径 | 当前进度 | 定位 |
 |---|---|---|---|
 | **PL 总书** | `docs/pl/` | `0.1`、`0.2`、`0.3 编译器与 LLVM` 已发布 | 跨语言横向对比与低延迟系统主线 |
-| **Rust 专书** | `docs/rust/` | **已完成 15 / 27 篇**（模块 1–5、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
-| **Linux 专书** | `docs/linux/` | `01 内存全链路`、`02 进程、线程与调度器` 已发布 | 硬件与操作系统内核交界层 |
+| **Rust 专书** | `docs/rust/` | **已完成 18 / 28 篇**（模块 1–6、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
+| **Linux 专书** | `docs/linux/` | `01 内存全链路`、`02 进程、线程与调度器`、`03 I/O 多路复用` 已发布 | 硬件与操作系统内核交界层 |
 | **编程通识** | `docs/cs/` | `01 Unicode 与 UTF-8`、`02 哈希表与 HashDoS`、`03 事务与并发控制` 已发布 | 跨语言通用底层计算机科学通识 |
 | **C++ / Go / Python 专书** | `docs/{cpp,go,python}/` | 仅概览占位 | 规划中 |
 
@@ -41,8 +41,7 @@
 |---|---|---|---|
 | 1 | **4.4 生命周期**<br>`docs/rust/04-memory/04-lifetimes.md` | Ch 10.3 | 生命周期省略三条规则、结构体/方法标注、`T: 'static` vs `&'static T` 误区、**HRTB（`for<'a>`）** 与 **型变（Variance）** 实战判断 |
 | 2 | **5.1 多线程并发**<br>`docs/rust/05-concurrency/01-threads.md` | Ch 16 | **哲学：并发是库不是语言特权**；`thread::spawn` vs `thread::scope`、`mpsc`、`Arc<Mutex<T>>` 与锁中毒、`Send`/`Sync` 自动推导与破坏条件 |
-| 3 | **6.1 Future 与 Pin**<br>`docs/rust/06-async/01-future-pin.md` | Ch 17.1, 17.5 | **哲学：无栈协程与无内置运行时取舍**；去 `trpl` 封装；`async fn` 状态机脱糖、自引用与 `Pin<P>`/`Unpin`、`Poll`/`Waker` |
-| 4 | **6.2 异步运行时**<br>`docs/rust/06-async/02-async-runtime.md` | Ch 17.2–17.4, 17.6 | `join!`/`select!`/`spawn` 语义差异、跨 `.await` 的 `Send` 约束、**Cancellation Safety**、`Stream` 与 `tokio` 调度 / `spawn_blocking` |
+| 3 | **6.1–6.3 异步模块（已完成）**<br>`docs/rust/06-async/01-async-model.md`<br>`docs/rust/06-async/02-future-pin.md`<br>`docs/rust/06-async/03-tokio-runtime.md` | Ch 17 + Tokio | 无栈状态机脱糖、`Future`/`Waker`/`Pin`、Tokio 运行时/API/通道/`Stream` + 5 个实战 Lab（`labs/async-rust/`） |
 | 5 | **7.1 闭包与迭代器**<br>`docs/rust/07-paradigms-and-low-level/01-functional.md` | Ch 13.1/13.2/13.4, Ch 20.4 | 闭包匿名结构体脱糖、`Fn`/`FnMut`/`FnOnce` 与 `move`、函数指针 `fn` 与返回闭包、迭代器惰性求值与 `Iterator`/`IntoIterator` 零成本抽象 |
 | 6 | **7.2 OOP 与动态分发**<br>`docs/rust/07-paradigms-and-low-level/02-oop-dispatch.md` | Ch 18 | **重点加强 18.1 OOP 设计哲学拆解**；`dyn Trait` 16B 胖指针与 `.rodata` vtable 布局、Dyn Compatibility（原 Object Safety）、静态 vs 动态分发选型、Type-State 对比 OOP 状态模式 |
 | 7 | **7.3 模式语法**<br>`docs/rust/07-paradigms-and-low-level/03-patterns.md` | Ch 19 | 所有可用位置、可反驳性（Refutability）、完整解构语法（守卫、范围、`@` 绑定、`ref`、`..`）收束速查 |

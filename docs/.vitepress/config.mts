@@ -136,10 +136,11 @@ export default defineConfig({
         },
         {
           text: '6. 异步',
-          collapsed: true,
+          collapsed: false,
           items: [
-            { text: '6.1 Future 与 Pin', link: '/rust/06-async/01-future-pin' },
-            { text: '6.2 异步运行时', link: '/rust/06-async/02-async-runtime' }
+            { text: '6.1 异步演进与无栈状态机', link: '/rust/06-async/01-async-model' },
+            { text: '6.2 Future、Waker 与 Pin', link: '/rust/06-async/02-future-pin' },
+            { text: '6.3 Tokio 运行时与实战', link: '/rust/06-async/03-tokio-runtime' }
           ]
         },
         {
@@ -188,7 +189,8 @@ export default defineConfig({
           items: [
             { text: '概览', link: '/linux/' },
             { text: '01 内存全链路', link: '/linux/01-memory-hardware-to-vma' },
-            { text: '02 进程、线程与调度器', link: '/linux/02-process-thread-scheduler' }
+            { text: '02 进程、线程与调度器', link: '/linux/02-process-thread-scheduler' },
+            { text: '03 I/O 多路复用', link: '/linux/03-io-multiplexing' }
           ]
         }
       ],

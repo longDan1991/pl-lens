@@ -31,7 +31,7 @@ Rust 不是凭空发明了一堆古怪语法，而是拿过去四十年系统编
 
 ---
 
-## 三、全书目录（8 模块 + 附录 · 27 篇）
+## 三、全书目录（8 模块 + 附录 · 28 篇）
 
 > 跨语言横向对比统一归入 [PL 总书](/pl/)，本书专注 Rust 本身的心智模型与回查速览。
 
@@ -42,7 +42,7 @@ Rust 不是凭空发明了一堆古怪语法，而是拿过去四十年系统编
 | **3. 复合类型与抽象** | [3.1 结构体与方法](/rust/03-types-and-traits/01-structs) · [3.2 枚举与匹配](/rust/03-types-and-traits/02-enums) · [3.3 集合与字符串](/rust/03-types-and-traits/03-collections) · [3.4 泛型与 Trait](/rust/03-types-and-traits/04-generics-traits) · [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions) | Ch 5, 6, 8, 10.1–10.2 | 已发布 |
 | **4. 内存管理** | [4.1 所有权与 Drop](/rust/04-memory/01-ownership) · [4.2 借用与切片](/rust/04-memory/02-borrowing) · [4.3 智能指针](/rust/04-memory/03-smart-pointers) · [4.4 生命周期](/rust/04-memory/04-lifetimes) | Ch 4, 15, 10.3 | 已发布 |
 | **5. 多线程** | [5.1 线程模型与通道](/rust/05-concurrency/01-threads) · [5.2 共享状态与同步原语](/rust/05-concurrency/02-sync-primitives) · [5.3 并发常用第三方库](/rust/05-concurrency/03-concurrency-crates) | Ch 16 + 生态 | 已发布 |
-| **6. 异步** | 6.1 Future 与 Pin · 6.2 异步运行时 | Ch 17 | 待写 |
+| **6. 异步** | [6.1 异步演进与无栈状态机](/rust/06-async/01-async-model) · [6.2 Future、Waker 与 Pin](/rust/06-async/02-future-pin) · [6.3 Tokio 运行时与实战](/rust/06-async/03-tokio-runtime) | Ch 17 + Tokio | 已发布 |
 | **7. 模式与底层** | 7.1 闭包与迭代器 · 7.2 OOP 与动态分发 · 7.3 模式语法 · 7.4 Unsafe 与 FFI · 7.5 高级类型与宏 · 7.6 标准库与编译器边界 | Ch 13, 18, 19, 20 | 待写 |
 | **8. 工程** | 8.1 错误处理 · 8.2 自动化测试 · 8.3 模块与 Crate · 8.4 Cargo 进阶 | Ch 9, 11, 7, 14, App D | 待写 |
 | **附录** | 附录 1 速查表 · [附录 2 Rust 版本治理](/rust/appendix/02-version-governance) | App A–C, E, G | 附录 2 已发布 |
