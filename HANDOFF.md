@@ -12,18 +12,19 @@
 | 书目 | 路径 | 当前进度 | 定位 |
 |---|---|---|---|
 | **PL 总书** | `docs/pl/` | `0.1`、`0.2`、`0.3 编译器与 LLVM` 已发布 | 跨语言横向对比与低延迟系统主线 |
-| **Rust 专书** | `docs/rust/` | **已完成 18 / 30 篇**（模块 1–6、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
+| **Rust 专书** | `docs/rust/` | **已完成 19 / 28 篇**（模块 1–6、`7.1`、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
 | **Linux 专书** | `docs/linux/` | `01 内存全链路`、`02 进程、线程与调度器`、`03 I/O 多路复用` 已发布 | 硬件与操作系统内核交界层 |
 | **编程通识** | `docs/cs/` | `01 Unicode 与 UTF-8`、`02 哈希表与 HashDoS`、`03 事务与并发控制` 已发布 | 跨语言通用底层计算机科学通识 |
 | **C++ / Go / Python 专书** | `docs/{cpp,go,python}/` | 仅概览占位 | 规划中 |
 
-### Rust 专书已完成篇目（18 篇）
+### Rust 专书已完成篇目（19 篇）
 
 - **模块 1–2**：`1.1 工具链与 Cargo`、`2.1 变量与控制流`
 - **模块 3**：`3.1 结构体与方法`、`3.2 枚举与匹配`、`3.3 集合与字符串`、`3.4 泛型与 Trait`、`3.5 类型转换`
 - **模块 4**：`4.1 所有权与 Drop`、`4.2 借用与切片`、`4.3 智能指针`、`4.4 生命周期`
 - **模块 5**：`5.1 线程模型与通道`、`5.2 共享状态与同步原语`、`5.3 并发常用第三方库`
 - **模块 6**：`6.1 异步演进与无栈状态机`、`6.2 运行时、Waker 与 Pin`、`6.3 Tokio 用法与实战`
+- **模块 7**：`7.1 错误处理与失败建模`
 - **附录**：`附录 2 Rust 版本治理`
 
 ### 配套 Labs 清单（`pl-lens/labs/`）
@@ -35,26 +36,23 @@
 
 ---
 
-## 二、剩余待编写篇目清单（共 12 篇，按推进顺序）
+## 二、剩余待编写篇目清单（共 9 篇，按 T0 → T1 → T2 推进顺序）
 
-侧边栏路径已在 `docs/.vitepress/config.mts` 全部预置，按顺序新建文件并更新 `docs/rust/index.md`、`docs/index.md` 与侧边栏 `collapsed: false` 即可：
+明线按「模块 7 高阶抽象与表达力 → 模块 8 Unsafe 与底层边界 → 模块 9 工程组织与工具箱 → 附录」组织；暗线按面试考察权重（T0/T1/T2）排写作优先级（正文不显式提面试）。侧边栏路径已在 `docs/.vitepress/config.mts` 全部预置：
 
-| 序号 | 篇目与目标路径 | 对应原书 | 重点内容与补强方向 |
-|---|---|---|---|
-| 1 | **7.1 闭包与迭代器**<br>`docs/rust/07-paradigms-and-low-level/01-functional.md` | Ch 13.1/13.2/13.4, Ch 20.4 | 闭包匿名结构体脱糖、`Fn`/`FnMut`/`FnOnce` 与 `move`、函数指针 `fn` 与返回闭包、迭代器惰性求值与 `Iterator`/`IntoIterator` 零成本抽象 |
-| 2 | **7.2 OOP 与动态分发**<br>`docs/rust/07-paradigms-and-low-level/02-oop-dispatch.md` | Ch 18 | **重点加强 18.1 OOP 设计哲学拆解**；`dyn Trait` 16B 胖指针与 `.rodata` vtable 布局、Dyn Compatibility（原 Object Safety）、静态 vs 动态分发选型、Type-State 对比 OOP 状态模式 |
-| 3 | **7.3 模式语法**<br>`docs/rust/07-paradigms-and-low-level/03-patterns.md` | Ch 19 | 所有可用位置、可反驳性（Refutability）、完整解构语法（守卫、范围、`@` 绑定、`ref`、`..`）收束速查 |
-| 4 | **7.4 Unsafe 与 FFI**<br>`docs/rust/07-paradigms-and-low-level/04-unsafe-ffi.md` | Ch 20.1 | **哲学：安全边界与 Soundness 契约**；5 种超能力、裸指针与别名规则（Stacked Borrows 直觉）、UB 红线、`MaybeUninit`/`PhantomData`、`#[repr(C)]` 与 `extern "C"` |
-| 5 | **7.5 高级类型与宏**<br>`docs/rust/07-paradigms-and-low-level/05-advanced-types-macros.md` | Ch 20.2, 20.3, 20.5 | 关联类型 vs 泛型、默认泛型与运算符重载、UFCS、Supertrait、DST（`?Sized`）、Never `!`、`macro_rules!` 卫生性与三类过程宏原理 |
-| 6 | **7.6 标准库与编译器边界**<br>`docs/rust/07-paradigms-and-low-level/06-std-and-compiler.md` | 扩展专题 | `core`/`alloc`/`std` 三层架构与 `no_std`、`#[lang]` 语言项编译器特权、`auto trait`、`prelude` 与纯库 Trait 边界 |
-| 7 | **8.1 错误处理**<br>`docs/rust/08-engineering/01-error-handling.md` | Ch 9 | **哲学：错误即值 vs 异常机制**；`panic!`（unwind vs abort）、`Result`/`Option` 组合子、`?` 与 `From` 脱糖、库用 `thiserror` / 应用用 `anyhow` 分层约定 |
-| 8 | **8.2 自动化测试**<br>`docs/rust/08-engineering/02-testing.md` | Ch 11 | 单元 / 集成 / 文档测试边界与常用属性，跳过基础科普 |
-| 9 | **8.3 模块与 Crate**<br>`docs/rust/08-engineering/03-modules.md` | Ch 7 | 去掉餐厅长示例，直给模块树、路径、文件映射与可见性（`pub(crate)`/`super`） |
-| 10 | **8.4 Cargo 进阶**<br>`docs/rust/08-engineering/04-cargo-tools.md` | Ch 14.1, 14.3, App D | 承接从 1.1 剥离的工程配置：`Cargo.lock` Bin/Lib 策略、`rust-toolchain.toml`、Release Profiles（LTO/`codegen-units`）、Workspaces、`clippy`/`miri`/`cargo-expand` 实战 |
-| 11 | **8.5 常用标准库与工具箱**<br>`docs/rust/08-engineering/05-std-and-utils.md` | 工程工具箱 | 覆盖日常 7 类高频实用能力（最小可抄代码 + 避坑 + docs.rs 链接）：时间日期（`Duration`/`Instant`/`SystemTime` + `jiff`/`chrono`）、数学与随机数（`rand`/`rust_decimal`）、文件/路径/I/O、进程/环境/CLI（`clap`）、格式化与正则（`regex`）、序列化（`serde`/`serde_json`/`toml`）、日志观测（`tracing`） |
-| 12 | **附录 1 速查表**<br>`docs/rust/appendix/01-reference.md` | App A, B, C | 关键字、运算符与符号、Derivable Traits 一页速查 |
+| 序号 | 档位 | 篇目与目标路径 | 对应原书 | 重点内容与补强方向 |
+|---|---|---|---|---|
+| 1 | **T0** | **7.2 闭包与迭代器**<br>`docs/rust/07-abstractions/02-functional.md` | Ch 13.1/13.2/13.4, Ch 20.4 | 闭包匿名结构体脱糖、`Fn`/`FnMut`/`FnOnce` 与 `move`、函数指针 `fn` 与返回闭包、迭代器惰性求值与 `Iterator`/`IntoIterator` 零成本抽象 |
+| 2 | **T0** | **7.3 动态分发与多态设计**<br>`docs/rust/07-abstractions/03-oop-dispatch.md` | Ch 18 | 去掉 OOP 外壳、补强设计哲学；`dyn Trait` 16B 胖指针与 `.rodata` vtable 布局、Dyn Compatibility（原 Object Safety）、单态化膨胀 vs 动态分发选型、Type-State 模式 |
+| 3 | **T0** | **8.1 Unsafe、内存边界与 FFI**<br>`docs/rust/08-low-level/01-unsafe-ffi.md` | Ch 20.1 | **哲学：安全边界与 Soundness 契约**；5 种超能力、裸指针与别名规则（Stacked Borrows 直觉）、UB 红线、`MaybeUninit`/`PhantomData`、`#[repr(C)]` 与 `extern "C"`（配 Miri 抓 UB 小 Lab） |
+| 4 | **T1** | **7.4 高级类型与元编程**<br>`docs/rust/07-abstractions/04-advanced-types-macros.md` | Ch 20.2, 20.3, 20.5 | 关联类型 vs 泛型（`Iterator` vs `From`）、默认泛型与运算符重载、UFCS、Supertrait、DST（`?Sized`）、ZST / Never `!`、`macro_rules!` 卫生性与三类过程宏原理 |
+| 5 | **T1** | **8.2 标准库与编译器边界**<br>`docs/rust/08-low-level/02-std-and-compiler.md` | 扩展专题 | `core`/`alloc`/`std` 三层架构与 `no_std`、`#[lang]` 语言项编译器特权、`auto trait`、`prelude` 与纯库 Trait 边界 |
+| 6 | **T1** | **9.1 模块、Crate 与 Workspace**<br>`docs/rust/09-engineering/01-modules-workspace.md` | Ch 7, 14.3 | 模块树、路径、文件映射与可见性（`pub(crate)`/`super`）、API re-export、Workspace 拆包与 **Feature Unification 坑** |
+| 7 | **T1** | **9.3 常用标准库与高频 Crate**<br>`docs/rust/09-engineering/03-std-and-utils.md` | 工程工具箱 | 日常 7 类高频实用能力（最小可抄代码 + 避坑 + docs.rs 链接）：时间日期（`jiff`/`chrono`）、数学与随机数（`rand`/`rust_decimal`）、文件/路径/I/O、进程/环境/CLI（`clap`）、格式化与正则（`regex`）、序列化（`serde` 含 `&'de str`/`Cow` 零拷贝）、日志观测（`tracing` 含异步 Span 跨 `.await` 坑） |
+| 8 | **T1–T2** | **9.2 测试、检查与构建调优**<br>`docs/rust/09-engineering/02-testing-and-build.md` | Ch 11, 14.1, App D | 单元 / 集成 / 文档测试边界与 `criterion`/`proptest` 入口、`Cargo.lock` Bin/Lib 策略、`rust-toolchain.toml`、Release Profiles（LTO/`codegen-units`）、`clippy`/`miri`/`cargo-expand` 实战 |
+| 9 | **T2** | **附录 1 速查表**<br>`docs/rust/appendix/01-reference.md` | App A, B, C, Ch 19 | 关键字、运算符与符号、Derivable Traits、模式语法边角（守卫、`@`、`..`）一页速查；顺手将 Match Ergonomics、`ref`/move 绑定与可反驳性补入 `3.2 枚举与匹配` |
 
-> 注：原书实战流水账章节（Ch 2 猜数字、Ch 5.2 长方形、Ch 12 `minigrep`、Ch 21 Web Server）已明确暂删，按模块痛点配高密度小 Lab。
+> 注：原书实战流水账章节（Ch 2 猜数字、Ch 5.2 长方形、Ch 12 `minigrep`、Ch 21 Web Server）已明确暂删；原 `7.3 模式语法` 取消独立成章，分别并入 `3.2` 与 `附录 1`。
 
 ---
 
@@ -77,7 +75,7 @@
 - **反啰嗦，不反哲学**：
   - 去掉零基础废话与手把手流水账，保留并强化每章开头的「核心结论 / 设计哲学」短评。
   - 兼顾深度学习与长期速查：生态与 API 章节列出核心用法与全貌，**无论列不列得完都附 docs.rs / 官方文档直达链接**。
-  - 错误处理保持独立：前 7 个模块不展开 `Result`/`?` 机制，统一留到 `8.1` 集中讲。
+  - 错误处理已在 `7.1` 集中打通（保留跨语言对照视角），后续章节可直接结合 `Result`/`?`/`thiserror`/`anyhow` 展开。
 
 ### 2. 配套 Labs 选品纪律
 

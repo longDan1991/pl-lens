@@ -144,26 +144,30 @@ export default defineConfig({
           ]
         },
         {
-          text: '7. 模式与底层',
-          collapsed: true,
+          text: '7. 高阶抽象与表达力',
+          collapsed: false,
           items: [
-            { text: '7.1 闭包与迭代器', link: '/rust/07-paradigms-and-low-level/01-functional' },
-            { text: '7.2 OOP 与动态分发', link: '/rust/07-paradigms-and-low-level/02-oop-dispatch' },
-            { text: '7.3 模式语法', link: '/rust/07-paradigms-and-low-level/03-patterns' },
-            { text: '7.4 Unsafe 与 FFI', link: '/rust/07-paradigms-and-low-level/04-unsafe-ffi' },
-            { text: '7.5 高级类型与宏', link: '/rust/07-paradigms-and-low-level/05-advanced-types-macros' },
-            { text: '7.6 标准库与编译器边界', link: '/rust/07-paradigms-and-low-level/06-std-and-compiler' }
+            { text: '7.1 错误处理与失败建模', link: '/rust/07-abstractions/01-error-handling' },
+            { text: '7.2 闭包与迭代器', link: '/rust/07-abstractions/02-functional' },
+            { text: '7.3 动态分发与多态设计', link: '/rust/07-abstractions/03-oop-dispatch' },
+            { text: '7.4 高级类型与元编程', link: '/rust/07-abstractions/04-advanced-types-macros' }
           ]
         },
         {
-          text: '8. 工程',
+          text: '8. Unsafe 与底层边界',
           collapsed: true,
           items: [
-            { text: '8.1 错误处理', link: '/rust/08-engineering/01-error-handling' },
-            { text: '8.2 自动化测试', link: '/rust/08-engineering/02-testing' },
-            { text: '8.3 模块与 Crate', link: '/rust/08-engineering/03-modules' },
-            { text: '8.4 Cargo 进阶', link: '/rust/08-engineering/04-cargo-tools' },
-            { text: '8.5 常用标准库与工具箱', link: '/rust/08-engineering/05-std-and-utils' }
+            { text: '8.1 Unsafe、内存边界与 FFI', link: '/rust/08-low-level/01-unsafe-ffi' },
+            { text: '8.2 标准库与编译器边界', link: '/rust/08-low-level/02-std-and-compiler' }
+          ]
+        },
+        {
+          text: '9. 工程组织与工具箱',
+          collapsed: true,
+          items: [
+            { text: '9.1 模块、Crate 与 Workspace', link: '/rust/09-engineering/01-modules-workspace' },
+            { text: '9.2 测试、检查与构建调优', link: '/rust/09-engineering/02-testing-and-build' },
+            { text: '9.3 常用标准库与高频 Crate', link: '/rust/09-engineering/03-std-and-utils' }
           ]
         },
         {
