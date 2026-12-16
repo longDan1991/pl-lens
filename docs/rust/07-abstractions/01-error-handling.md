@@ -91,6 +91,45 @@ let contents: Result<Vec<String>, std::io::Error> = paths
 - `unwrap()` / `expect("不变量说明")`：强行取出 `Option`/`Result` 的内部值，失败则 panic。**工程中几乎永远用 `expect` 替代 `unwrap`**——`expect` 的文案不是给用户看的报错提示，而是**你的不变量证明**（例如 `.expect("静态正则字面量已校验合法")`），一旦触发能立刻定位哪条假设破产。
 - `todo!()` / `unimplemented!()` / `unreachable!()`：分别用于未完成占位、刻意不实现、以及标记逻辑上不可能到达的分支。
 
+下面的「合理用法 vs 越界反例」划清了工程边界——**外部输入/I/O 失败必须走 `Result`，只有代码自身不变量破产才用 `expect` / `panic!` / `unreachable!`**：
+
+```rust
+use regex::Regex;
+
+// ① expect：只用于“逻辑上不可能失败”的不变量，文案写的是【为什么它一定成立】
+fn parse_date_pattern() -> Regex {
+    Regex::new(r"^\d{4}-\d{2}-\d{2}$")
+        .expect("hardcoded ISO-8601 date regex is statically valid")
+}
+
+// ② panic!：用于违背契约的调用（例如初始化阶段的不变量校验）
+fn set_port(port: u16) {
+    if port == 0 {
+        panic!("port must be non-zero, got 0");
+    }
+}
+
+// ③ unreachable!：声明前面已保证该分支逻辑上不可达
+fn classify_digit(d: u8) -> &'static str {
+    match d % 3 {
+        0 => "zero",
+        1 => "one",
+        2 => "two",
+        _ => unreachable!("modulo 3 only yields 0, 1, or 2"),
+    }
+}
+
+// ④ todo! / unimplemented!：开发期占位（编译能过，跑到就 panic）
+fn export_pdf(_data: &[u8]) -> Vec<u8> {
+    todo!("implement PDF export after v1 schema stabilizes")
+}
+
+// ❌ 越界反例：把文件不存在/无权限等可恢复 I/O 失败用 expect 直接崩掉
+fn load_user_config(path: &str) -> String {
+    std::fs::read_to_string(path).expect("read config failed")
+}
+```
+
 ### 3. 底层机制：为什么不能“当作执行完了，正常 `Drop`”？
 
 一个常见直觉疑问是：既然 Rust 有 RAII，出错时直接跳到函数末尾把局部变量全 `Drop` 掉不行吗？看下面这段代码就知道为什么不行：
@@ -372,10 +411,34 @@ fn load_port(path: &str) -> Result<u16> {
 - **按需类型还原**：`if let Some(io_err) = err.downcast_ref::<std::io::Error>() { ... }`（等价于 Go 的 `errors.As`）。
 - **内存布局优化**：`anyhow::Error` 将 vtable 挪进了堆分配对象头部，栈上仅占 **8 字节瘦指针**（比 `Box<dyn Error>` 的 16 字节胖指针更小），且内置 `Send + Sync + 'static`。
 
-### 3. 边界衔接与 Web/RPC 例外
+#### 容易混淆：`.expect("...")` 与 `.context("...")` 的本质区别
 
-- **标准衔接**：底层库暴露 `thiserror` 强类型枚举 → 应用层直接 `?` 吸收进 `anyhow::Result` 并 `.with_context(...)` 补充现场信息。
-- **重要例外（API 边界层）**：在 Web/gRPC 服务的最外层接口（如 Axum `Handler`），不同业务失败需要映射为明确的状态码（400 / 401 / 404 / 500）且不能把内部数据库报错直接暴露给客户端。**这一层反而通常定义 `thiserror` 枚举并实现 `IntoResponse`**，把可预期业务错误与内部 `#[from] anyhow::Error`（统一映射为 500 并打日志）清晰隔开。
+两者不是“有无聚合”的细微差异，而是**完全相反的两条控制流**：
+
+- **`.expect("不变量说明")`（标准库）**：**直接触发 `panic!` 终止当前线程**，返回值脱掉 `Result`/`Option` 变成 `T`，调用方没有机会恢复。
+- **`.context("业务上下文")`（`anyhow::Context`）**：**不崩溃**，将底层错误（或 `Option::None`）收编为 `anyhow::Result<T>`，并在外层挂上一句业务说明，配合 `?` 继续向上传播，使顶层 `{e:?}` 能打印完整 `Caused by` 链条。
+
+```rust
+// expect：读不到就当场 panic
+let text: String = std::fs::read_to_string(path)
+    .expect("config file must exist");
+
+// context：读不到则保留底层 io::Error 作为 source，套上上下文通过 ? 上抛
+let text: String = std::fs::read_to_string(path)
+    .context("failed to load app config")?;
+```
+
+### 3. 边界衔接与实战自定义错误码（`thiserror` + `anyhow`）
+
+- **标准衔接**：底层库暴露 `thiserror` 强类型枚举 → 应用内部直接 `?` 吸收进 `anyhow::Result` 并 `.with_context(...)` 补充排查现场。
+- **API 边界层自定义错误码**：Web/gRPC 服务最外层（如 Axum `Handler`）需要向客户端返回统一 `{ code, message }`，同时绝不能把内部数据库报错泄露出去。实战标准做法是**内层 `anyhow` + 边界层 `thiserror` 枚举 + 统一 `IntoResponse`（或 gRPC `From<AppError> for Status`）**：
+  - 用 `#[repr(u32)] enum ErrorCode` 集中定义业务错误码，杜绝魔法数字；
+  - `AppError` 硬切分**可预期业务变体**（映射到 400 / 401 / 404 / 409 与明确文案）与 **`Internal(#[from] anyhow::Error)`**（统一返回 500 + 脱敏文案，完整错误链仅通过 `tracing::error!(error = ?err, ...)` 打入内部日志）。
+- **错误码上百个后的两种演进**：
+  1. **按领域拆子枚举组合**：`AuthError`、`OrderError`、`PayError` 各自实现状态码映射，顶层 `AppError` 通过 `#[from]` 汇总；
+  2. **扁平 `BizError` 结构体**：若调用方无需对每个业务错做 `match` 分支恢复，收口为 `AppError::Biz { status, code, msg }` + `AppError::Internal(#[from] anyhow::Error)`，同时避免枚举膨胀导致 `Result` 栈体积过大。
+
+> **配套可运行实验**：完整 Axum 边界层错误码与脱敏日志示例见 `labs/error-handling/`，运行 `cargo run --bin lab1_api_error_codes` 可一次观察 200 / 400 / 404 / 409 / 500 五类响应与 `Caused by` 内部日志链。
 
 ---
 

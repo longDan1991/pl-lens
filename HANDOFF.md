@@ -32,6 +32,7 @@
 - `labs/smart-pointers/`（4.3 配套）：`lab1_refcell`、`lab2_rc_refcell`、`lab3_weak`、`lab4_event_bus`
 - `labs/concurrency/`（5.1–5.2 配套）：4 个多线程 / 通道 / 锁与死锁对比实验
 - `labs/async-rust/`（6.3 配套，已精简为 3 个）：`lab1_tokio_pitfalls`（4 合 1 高危排雷）、`lab2_fanout_limit_timeout`（`JoinSet` + `Semaphore` + `timeout` 聚合模板）、`lab3_mini_tcp_chat`（端到端 TCP 广播服务器）
+- `labs/error-handling/`（7.1 配套）：`lab1_api_error_codes`（内层 `anyhow` + Axum 边界层 `thiserror` `AppError` / `ErrorCode` / `IntoResponse` 脱敏映射实战）
 - `labs/rust-basics/`：用户本地个人练习目录，**提交时严禁误提交 `labs/rust-basics/src/main.rs`**
 
 ---
