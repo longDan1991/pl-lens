@@ -1,6 +1,6 @@
 # PL Lens Rust 专书重构交接文档
 
-> 交接时间：2026-12-04  
+> 交接时间：2026-12-16  
 > 仓库路径：`pl-lens/`（远程 `origin/master`，GitHub Pages 自动部署：https://longdan1991.github.io/pl-lens/）
 
 ---
@@ -12,65 +12,90 @@
 | 书目 | 路径 | 当前进度 | 定位 |
 |---|---|---|---|
 | **PL 总书** | `docs/pl/` | `0.1`、`0.2`、`0.3 编译器与 LLVM` 已发布 | 跨语言横向对比与低延迟系统主线 |
-| **Rust 专书** | `docs/rust/` | **已完成 18 / 28 篇**（模块 1–6、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
+| **Rust 专书** | `docs/rust/` | **已完成 18 / 30 篇**（模块 1–6、`附录 2`） | 基于官方 *The Rust Programming Language (2024 Edition)* 精炼重构 |
 | **Linux 专书** | `docs/linux/` | `01 内存全链路`、`02 进程、线程与调度器`、`03 I/O 多路复用` 已发布 | 硬件与操作系统内核交界层 |
 | **编程通识** | `docs/cs/` | `01 Unicode 与 UTF-8`、`02 哈希表与 HashDoS`、`03 事务与并发控制` 已发布 | 跨语言通用底层计算机科学通识 |
 | **C++ / Go / Python 专书** | `docs/{cpp,go,python}/` | 仅概览占位 | 规划中 |
 
-### Rust 专书已完成篇目（11 篇）
+### Rust 专书已完成篇目（18 篇）
 
-- `1.1 工具链与 Cargo`（`docs/rust/01-toolchain/01-cargo-and-editions.md`）
-- `2.1 变量与控制流`（`docs/rust/02-concepts/01-basics.md`）
-- `3.1 结构体与方法`（`docs/rust/03-types-and-traits/01-structs.md`）
-- `3.2 枚举与匹配`（`docs/rust/03-types-and-traits/02-enums.md`）
-- `3.3 集合与字符串`（`docs/rust/03-types-and-traits/03-collections.md`）
-- `3.4 泛型与 Trait`（`docs/rust/03-types-and-traits/04-generics-traits.md`）
-- `3.5 类型转换`（`docs/rust/03-types-and-traits/05-type-conversions.md`）
-- `4.1 所有权与 Drop`（`docs/rust/04-memory/01-ownership.md`）
-- `4.2 借用与切片`（`docs/rust/04-memory/02-borrowing.md`）
-- `4.3 智能指针`（`docs/rust/04-memory/03-smart-pointers.md`）
-- `附录 2 Rust 版本治理`（`docs/rust/appendix/02-version-governance.md`）
+- **模块 1–2**：`1.1 工具链与 Cargo`、`2.1 变量与控制流`
+- **模块 3**：`3.1 结构体与方法`、`3.2 枚举与匹配`、`3.3 集合与字符串`、`3.4 泛型与 Trait`、`3.5 类型转换`
+- **模块 4**：`4.1 所有权与 Drop`、`4.2 借用与切片`、`4.3 智能指针`、`4.4 生命周期`
+- **模块 5**：`5.1 线程模型与通道`、`5.2 共享状态与同步原语`、`5.3 并发常用第三方库`
+- **模块 6**：`6.1 异步演进与无栈状态机`、`6.2 运行时、Waker 与 Pin`、`6.3 Tokio 用法与实战`
+- **附录**：`附录 2 Rust 版本治理`
+
+### 配套 Labs 清单（`pl-lens/labs/`）
+
+- `labs/smart-pointers/`（4.3 配套）：`lab1_refcell`、`lab2_rc_refcell`、`lab3_weak`、`lab4_event_bus`
+- `labs/concurrency/`（5.1–5.2 配套）：4 个多线程 / 通道 / 锁与死锁对比实验
+- `labs/async-rust/`（6.3 配套，已精简为 3 个）：`lab1_tokio_pitfalls`（4 合 1 高危排雷）、`lab2_fanout_limit_timeout`（`JoinSet` + `Semaphore` + `timeout` 聚合模板）、`lab3_mini_tcp_chat`（端到端 TCP 广播服务器）
+- `labs/rust-basics/`：用户本地个人练习目录，**提交时严禁误提交 `labs/rust-basics/src/main.rs`**
 
 ---
 
-## 二、剩余待编写篇目清单（共 13 篇，按推进顺序）
+## 二、剩余待编写篇目清单（共 12 篇，按推进顺序）
 
 侧边栏路径已在 `docs/.vitepress/config.mts` 全部预置，按顺序新建文件并更新 `docs/rust/index.md`、`docs/index.md` 与侧边栏 `collapsed: false` 即可：
 
 | 序号 | 篇目与目标路径 | 对应原书 | 重点内容与补强方向 |
 |---|---|---|---|
-| 1 | **4.4 生命周期**<br>`docs/rust/04-memory/04-lifetimes.md` | Ch 10.3 | 生命周期省略三条规则、结构体/方法标注、`T: 'static` vs `&'static T` 误区、**HRTB（`for<'a>`）** 与 **型变（Variance）** 实战判断 |
-| 2 | **5.1 多线程并发**<br>`docs/rust/05-concurrency/01-threads.md` | Ch 16 | **哲学：并发是库不是语言特权**；`thread::spawn` vs `thread::scope`、`mpsc`、`Arc<Mutex<T>>` 与锁中毒、`Send`/`Sync` 自动推导与破坏条件 |
-| 3 | **6.1–6.3 异步模块（已完成）**<br>`docs/rust/06-async/01-async-model.md`<br>`docs/rust/06-async/02-future-pin.md`<br>`docs/rust/06-async/03-tokio-runtime.md` | Ch 17 + Tokio | 无栈状态机脱糖、`Future`/`Waker`/`Pin`、Tokio 运行时/API/通道/`Stream` + 5 个实战 Lab（`labs/async-rust/`） |
-| 5 | **7.1 闭包与迭代器**<br>`docs/rust/07-paradigms-and-low-level/01-functional.md` | Ch 13.1/13.2/13.4, Ch 20.4 | 闭包匿名结构体脱糖、`Fn`/`FnMut`/`FnOnce` 与 `move`、函数指针 `fn` 与返回闭包、迭代器惰性求值与 `Iterator`/`IntoIterator` 零成本抽象 |
-| 6 | **7.2 OOP 与动态分发**<br>`docs/rust/07-paradigms-and-low-level/02-oop-dispatch.md` | Ch 18 | **重点加强 18.1 OOP 设计哲学拆解**；`dyn Trait` 16B 胖指针与 `.rodata` vtable 布局、Dyn Compatibility（原 Object Safety）、静态 vs 动态分发选型、Type-State 对比 OOP 状态模式 |
-| 7 | **7.3 模式语法**<br>`docs/rust/07-paradigms-and-low-level/03-patterns.md` | Ch 19 | 所有可用位置、可反驳性（Refutability）、完整解构语法（守卫、范围、`@` 绑定、`ref`、`..`）收束速查 |
-| 8 | **7.4 Unsafe 与 FFI**<br>`docs/rust/07-paradigms-and-low-level/04-unsafe-ffi.md` | Ch 20.1 | **哲学：安全边界与 Soundness 契约**；5 种超能力、裸指针与别名规则（Stacked Borrows 直觉）、UB 红线、`MaybeUninit`/`PhantomData`、`#[repr(C)]` 与 `extern "C"` |
-| 9 | **7.5 高级类型与宏**<br>`docs/rust/07-paradigms-and-low-level/05-advanced-types-macros.md` | Ch 20.2, 20.3, 20.5 | 关联类型 vs 泛型、默认泛型与运算符重载、UFCS、Supertrait、DST（`?Sized`）、Never `!`、`macro_rules!` 卫生性与三类过程宏原理（若篇幅偏重可就地拆成 `7.5` + `7.6`） |
-| 9.5 | **7.6 标准库与编译器边界**<br>`docs/rust/07-paradigms-and-low-level/06-std-and-compiler.md` | 扩展专题 | `core`/`alloc`/`std` 三层架构与 `no_std`、`#[lang]` 语言项编译器特权、`auto trait`、`prelude` 与纯库 Trait 边界 |
-| 10 | **8.1 错误处理**<br>`docs/rust/08-engineering/01-error-handling.md` | Ch 9 | **哲学：错误即值 vs 异常机制**；`panic!`（unwind vs abort）、`Result`/`Option` 组合子、`?` 与 `From` 脱糖、库用 `thiserror` / 应用用 `anyhow` 分层约定 |
-| 11 | **8.2 自动化测试**<br>`docs/rust/08-engineering/02-testing.md` | Ch 11 | 单元 / 集成 / 文档测试边界与常用属性，跳过基础科普 |
-| 12 | **8.3 模块与 Crate**<br>`docs/rust/08-engineering/03-modules.md` | Ch 7 | 去掉餐厅长示例，直给模块树、路径、文件映射与可见性（`pub(crate)`/`super`） |
-| 13 | **8.4 Cargo 进阶**<br>`docs/rust/08-engineering/04-cargo-tools.md` | Ch 14.1, 14.3, App D | 承接从 1.1 剥离的工程配置：`Cargo.lock` Bin/Lib 策略、`rust-toolchain.toml`、Release Profiles（LTO/`codegen-units`）、Workspaces、`clippy`/`miri`/`cargo-expand` 实战 |
-| 14 | **附录 1 速查表**<br>`docs/rust/appendix/01-reference.md` | App A, B, C | 关键字、运算符与符号、Derivable Traits 一页速查 |
+| 1 | **7.1 闭包与迭代器**<br>`docs/rust/07-paradigms-and-low-level/01-functional.md` | Ch 13.1/13.2/13.4, Ch 20.4 | 闭包匿名结构体脱糖、`Fn`/`FnMut`/`FnOnce` 与 `move`、函数指针 `fn` 与返回闭包、迭代器惰性求值与 `Iterator`/`IntoIterator` 零成本抽象 |
+| 2 | **7.2 OOP 与动态分发**<br>`docs/rust/07-paradigms-and-low-level/02-oop-dispatch.md` | Ch 18 | **重点加强 18.1 OOP 设计哲学拆解**；`dyn Trait` 16B 胖指针与 `.rodata` vtable 布局、Dyn Compatibility（原 Object Safety）、静态 vs 动态分发选型、Type-State 对比 OOP 状态模式 |
+| 3 | **7.3 模式语法**<br>`docs/rust/07-paradigms-and-low-level/03-patterns.md` | Ch 19 | 所有可用位置、可反驳性（Refutability）、完整解构语法（守卫、范围、`@` 绑定、`ref`、`..`）收束速查 |
+| 4 | **7.4 Unsafe 与 FFI**<br>`docs/rust/07-paradigms-and-low-level/04-unsafe-ffi.md` | Ch 20.1 | **哲学：安全边界与 Soundness 契约**；5 种超能力、裸指针与别名规则（Stacked Borrows 直觉）、UB 红线、`MaybeUninit`/`PhantomData`、`#[repr(C)]` 与 `extern "C"` |
+| 5 | **7.5 高级类型与宏**<br>`docs/rust/07-paradigms-and-low-level/05-advanced-types-macros.md` | Ch 20.2, 20.3, 20.5 | 关联类型 vs 泛型、默认泛型与运算符重载、UFCS、Supertrait、DST（`?Sized`）、Never `!`、`macro_rules!` 卫生性与三类过程宏原理 |
+| 6 | **7.6 标准库与编译器边界**<br>`docs/rust/07-paradigms-and-low-level/06-std-and-compiler.md` | 扩展专题 | `core`/`alloc`/`std` 三层架构与 `no_std`、`#[lang]` 语言项编译器特权、`auto trait`、`prelude` 与纯库 Trait 边界 |
+| 7 | **8.1 错误处理**<br>`docs/rust/08-engineering/01-error-handling.md` | Ch 9 | **哲学：错误即值 vs 异常机制**；`panic!`（unwind vs abort）、`Result`/`Option` 组合子、`?` 与 `From` 脱糖、库用 `thiserror` / 应用用 `anyhow` 分层约定 |
+| 8 | **8.2 自动化测试**<br>`docs/rust/08-engineering/02-testing.md` | Ch 11 | 单元 / 集成 / 文档测试边界与常用属性，跳过基础科普 |
+| 9 | **8.3 模块与 Crate**<br>`docs/rust/08-engineering/03-modules.md` | Ch 7 | 去掉餐厅长示例，直给模块树、路径、文件映射与可见性（`pub(crate)`/`super`） |
+| 10 | **8.4 Cargo 进阶**<br>`docs/rust/08-engineering/04-cargo-tools.md` | Ch 14.1, 14.3, App D | 承接从 1.1 剥离的工程配置：`Cargo.lock` Bin/Lib 策略、`rust-toolchain.toml`、Release Profiles（LTO/`codegen-units`）、Workspaces、`clippy`/`miri`/`cargo-expand` 实战 |
+| 11 | **8.5 常用标准库与工具箱**<br>`docs/rust/08-engineering/05-std-and-utils.md` | 工程工具箱 | 覆盖日常 7 类高频实用能力（最小可抄代码 + 避坑 + docs.rs 链接）：时间日期（`Duration`/`Instant`/`SystemTime` + `jiff`/`chrono`）、数学与随机数（`rand`/`rust_decimal`）、文件/路径/I/O、进程/环境/CLI（`clap`）、格式化与正则（`regex`）、序列化（`serde`/`serde_json`/`toml`）、日志观测（`tracing`） |
+| 12 | **附录 1 速查表**<br>`docs/rust/appendix/01-reference.md` | App A, B, C | 关键字、运算符与符号、Derivable Traits 一页速查 |
 
-> 注：原书实战流水账章节（Ch 2 猜数字、Ch 5.2 长方形、Ch 12 `minigrep`、Ch 21 Web Server）已明确暂删，待正文推进完成后再决定 `labs/` 配套实战项目。
+> 注：原书实战流水账章节（Ch 2 猜数字、Ch 5.2 长方形、Ch 12 `minigrep`、Ch 21 Web Server）已明确暂删，按模块痛点配高密度小 Lab。
 
 ---
 
-## 三、已确立的编写与协作规范（务必遵守）
+## 三、已确立的写作方法论与协作规范（务必遵守）
 
-1. **书目边界清晰**：
-   - Rust 专书**不强行对照 TS / Python**（跨语言横向对比归 `docs/pl/`）；
-   - 遇到跨语言通用底层通识（如编码、数据结构、网络协议）沉淀到 **`docs/cs/`** 并挂外链；
-   - 遇到操作系统/硬件底层原理沉淀到 **`docs/linux/`** 并挂外链。
-2. **写作风格**：
-   - **反啰嗦，不反哲学**：去掉零基础废话与手把手流水账，保留并强化每章开头的「设计哲学 / 宏观认知」短评；
-   - **兼顾深度学习与长期速查**：结构遵循「设计哲学 → 核心心智模型/内存或编译脱糖 → 规则边界与反例 → 实战高频 API / 第三方 Crate（如适用） → 高频编译报错速查」；
-   - **错误处理保持独立**：前 7 个模块不展开 `Result`/`?` 机制，统一留到 `8.1` 集中讲。
-3. **排版避坑**：
-   - VitePress 侧边栏标题保持简短（4–9 字），避免换行；
-   - 正文中**慎用列数多、单元格文本长的 Markdown 表格**（在 VitePress 窄屏下会单字换行很难看），优先使用紧凑的要点列表。
-4. **构建与推送工作流**：
-   - 用户习惯**直接在 GitHub Pages 网站上阅读审阅**；每次更新完文档，在 `pl-lens/` 下运行 `pnpm run docs:build` 验证无死链后，**直接提交并 `git push origin master`**；
-   - 注意仓库工作区中用户本地可能有自行练习修改的 `labs/rust-basics/src/main.rs`，提交文档时**不要误提交**用户的本地练习文件。
+### 1. 核心写作方法论（最重要）
+
+- **叙述骨架为主、读者疑问为血肉（防两端极端）**：
+  - 既不能“直接丢知识点”，也不能沦为纯 Q&A 碎片；**疑问需要地基，是在正常推进讲述的过程中自然冒出来的**。
+  - 正确做法：先立一条从底向上或由浅入深的完整主线骨架，再把讨论中暴露出的真实疑惑、直觉误区与追问，作为主线推进中的自然关卡无缝嵌进去。
+  - **跨书目一视同仁**：写 `docs/linux/`、`docs/cs/` 等关联专书时，同样必须贯彻这套方法论，不得敷衍省略。
+- **先讲必要性与真实场景，再讲规则与脱糖**：
+  - 对反直觉机制（如 `RefCell`、`Weak`、`Pin`、`Ordering`、异步通道），先抛出“不用它会怎么卡死/泄漏/崩溃”的真实工程现场，再展开机制。
+  - 遇到编译期黑盒（闭包、状态机、`Future`）时，严格切分**业务代码 / 编译器展开伪代码（写完整而非残缺片段）/ 运行时或硬件底层**三层，避免搅混。
+- **对话期与落盘期分离**：
+  - 复杂新章节（如并发、异步、Unsafe）遵循**“先规划 → 对话期逐层打通底层原理与 API（可借用户熟悉的 JS/Python 类比建立心智映射）→ 审核重写方案 → 统一落盘”**。
+  - 落盘进 Rust 专书时**去掉 JS/TS/Python 类比**，只保留纯粹的 Rust 视角与工程表达。
+- **拒绝重复铺垫**：
+  - 不在正文里先放一张简述对比表、下面又逐条重复展开；**直接一步到位对比详述**。
+- **反啰嗦，不反哲学**：
+  - 去掉零基础废话与手把手流水账，保留并强化每章开头的「核心结论 / 设计哲学」短评。
+  - 兼顾深度学习与长期速查：生态与 API 章节列出核心用法与全貌，**无论列不列得完都附 docs.rs / 官方文档直达链接**。
+  - 错误处理保持独立：前 7 个模块不展开 `Result`/`?` 机制，统一留到 `8.1` 集中讲。
+
+### 2. 配套 Labs 选品纪律
+
+- **少而精，拒绝正文复读机**：正文伪代码或基础用法已经讲透的知识点，不再单建纯演示 API 的 Lab。
+- 只保留正文替代不了的两类高价值实验：① **高危坑反例肉眼排雷**（能亲眼跑出数字对比或触发编译报错/panic）；② **端到端综合实战 / 可直接复用的工程脚手架**。
+
+### 3. 书目边界清晰
+
+- Rust 专书**不强行对照 TS / Python / JS**（跨语言横向对比归 `docs/pl/`）；
+- 跨语言通用底层通识（编码、哈希表、事务与并发控制等）沉淀到 **`docs/cs/`** 并挂内链；
+- 操作系统/硬件底层原理（内存、进程线程调度、I/O 多路复用等）沉淀到 **`docs/linux/`** 并挂内链。
+
+### 4. 排版避坑
+
+- VitePress 侧边栏标题保持简短（4–9 字），避免换行；
+- 正文中**慎用列数多、单元格文本长的 Markdown 表格**（VitePress 窄屏下易单字换行），优先使用紧凑要点列表。
+
+### 5. 构建与推送工作流
+
+- 用户习惯**直接在 GitHub Pages 网站上阅读审阅**；每次更新完文档，在 `pl-lens/` 下运行 `pnpm run docs:build` 验证无死链（有 Lab 改动同时跑通对应 `cargo run --bin ...`）后，**直接提交并 `git push origin master`**；
+- 提交时**严禁误提交**用户的本地练习文件 `labs/rust-basics/src/main.rs`。

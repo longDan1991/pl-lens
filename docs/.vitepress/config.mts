@@ -139,8 +139,8 @@ export default defineConfig({
           collapsed: false,
           items: [
             { text: '6.1 异步演进与无栈状态机', link: '/rust/06-async/01-async-model' },
-            { text: '6.2 Future、Waker 与 Pin', link: '/rust/06-async/02-future-pin' },
-            { text: '6.3 Tokio 运行时与实战', link: '/rust/06-async/03-tokio-runtime' }
+            { text: '6.2 运行时、Waker 与 Pin', link: '/rust/06-async/02-future-pin' },
+            { text: '6.3 Tokio 用法与实战', link: '/rust/06-async/03-tokio-runtime' }
           ]
         },
         {
@@ -162,7 +162,8 @@ export default defineConfig({
             { text: '8.1 错误处理', link: '/rust/08-engineering/01-error-handling' },
             { text: '8.2 自动化测试', link: '/rust/08-engineering/02-testing' },
             { text: '8.3 模块与 Crate', link: '/rust/08-engineering/03-modules' },
-            { text: '8.4 Cargo 进阶', link: '/rust/08-engineering/04-cargo-tools' }
+            { text: '8.4 Cargo 进阶', link: '/rust/08-engineering/04-cargo-tools' },
+            { text: '8.5 常用标准库与工具箱', link: '/rust/08-engineering/05-std-and-utils' }
           ]
         },
         {
