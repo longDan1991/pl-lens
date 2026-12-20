@@ -149,7 +149,7 @@ export default defineConfig({
           items: [
             { text: '7.1 错误处理与失败建模', link: '/rust/07-abstractions/01-error-handling' },
             { text: '7.2 闭包与迭代器', link: '/rust/07-abstractions/02-functional' },
-            { text: '7.3 动态分发与多态设计', link: '/rust/07-abstractions/03-oop-dispatch' },
+            { text: '7.3 OOP 与动态分发', link: '/rust/07-abstractions/03-oop-dispatch' },
             { text: '7.4 高级类型与元编程', link: '/rust/07-abstractions/04-advanced-types-macros' }
           ]
         },

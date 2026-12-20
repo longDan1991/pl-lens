@@ -107,7 +107,7 @@ fn print_one(item: &dyn Summary) {
 }
 ```
 
-> **没有运行时怎么做到运行期查表？** 动态分发不依赖 GC 或语言运行时——编译器在只读数据段（`.rodata`）为每对 `(具体类型, Trait)` 静态生成函数指针表（vtable），运行期通过 16 字节胖指针 `(data_ptr, vtable_ptr)` 加 CPU 原生间接调用指令完成派发，且不污染 `struct` 本体布局（完整机制详见 `7.2 OOP 与动态分发`）。
+> **没有运行时怎么做到运行期查表？** 动态分发不依赖 GC 或语言运行时——编译器在只读数据段（`.rodata`）为每对 `(具体类型, Trait)` 静态生成函数指针表（vtable），运行期通过 16 字节胖指针 `(data_ptr, vtable_ptr)` 加 CPU 原生间接调用指令完成派发，且不污染 `struct` 本体布局（完整机制详见 [7.3 OOP 与动态分发](/rust/07-abstractions/03-oop-dispatch)）。
 
 ---
 
