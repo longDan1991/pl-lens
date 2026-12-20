@@ -40,7 +40,7 @@ Rust 不是凭空发明了一堆古怪语法，而是拿过去四十年系统编
 | **1. 工具链** | [1.1 工具链与 Cargo](/rust/01-toolchain/01-cargo-and-editions) | Ch 1 | 已发布 |
 | **2. 通用概念** | [2.1 变量与控制流](/rust/02-concepts/01-basics) | Ch 3 | 已发布 |
 | **3. 数据建模** | [3.1 结构体与方法](/rust/03-data-modeling/01-structs) · [3.2 枚举与匹配](/rust/03-data-modeling/02-enums) · [3.3 集合与字符串](/rust/03-data-modeling/03-collections) | Ch 5, 6, 8 | 已发布（3.1–3.2 待重切） |
-| **4. 类型系统** | 4.1 类型演进与基础边界 · [4.2 泛型与 Trait（待拆）](/rust/04-type-system/04-generics-traits) · [4.4 类型转换](/rust/04-type-system/04-type-conversions) | Ch 10.1–10.2, 20.2–20.3 | 重整中 |
+| **4. 类型系统** | [4.1 类型演进与类型观](/rust/04-type-system/01-evolution-and-bounds) · [4.2 Rust 类型全景与泛型](/rust/04-type-system/02-types-and-generics) · [4.3 Trait 行为契约](/rust/04-type-system/03-traits) · [4.4 类型转换](/rust/04-type-system/04-type-conversions) | Ch 10.1–10.2, 20.2–20.3 | 已完成 |
 | **5. 内存管理** | [5.1 所有权与 Drop](/rust/05-memory/01-ownership) · [5.2 借用与切片](/rust/05-memory/02-borrowing) · [5.3 智能指针](/rust/05-memory/03-smart-pointers) · [5.4 生命周期](/rust/05-memory/04-lifetimes) | Ch 4, 15, 10.3 | 已发布 |
 | **6. 多线程** | [6.1 线程模型与通道](/rust/06-concurrency/01-threads) · [6.2 共享状态与同步原语](/rust/06-concurrency/02-sync-primitives) · [6.3 并发常用第三方库](/rust/06-concurrency/03-concurrency-crates) | Ch 16 + 生态 | 已发布 |
 | **7. 异步** | [7.1 异步演进与无栈状态机](/rust/07-async/01-async-model) · [7.2 运行时、Waker 与 Pin](/rust/07-async/02-future-pin) · [7.3 Tokio 用法与实战](/rust/07-async/03-tokio-runtime) | Ch 17 + Tokio | 已发布 |

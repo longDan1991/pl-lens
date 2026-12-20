@@ -63,7 +63,7 @@ impl Message {
 - **高频解构技巧**：可用 `..` 或 `_` 忽略不关心的字段（如 `Message::Move { x, .. }`、`Message::ChangeColor(r, ..)`）；在 `&self` 方法中 `match self` 会自动借用内部字段而不会 Move。
 - **选型边界（Expression Problem）**：
   - **变体集合封闭已知、经常新增操作**（状态机、协议指令、AST、领域错误）→ 用 **`enum + impl + match`**（按操作“按列切分”，新增变体时有编译期穷尽保护）。
-  - **变体集合开放、需要外部不断接入未知类型**（插件系统、抽象存储引擎）→ 用 **`Trait` / `dyn Trait`**（按类型“按行切分”，见 [4.2 泛型与 Trait](/rust/04-type-system/04-generics-traits) 与 [8.3 OOP 与动态分发](/rust/08-abstractions/03-oop-dispatch)）。
+  - **变体集合开放、需要外部不断接入未知类型**（插件系统、抽象存储引擎）→ 用 **`Trait` / `dyn Trait`**（按类型“按行切分”，见 [4.3 Trait 行为契约](/rust/04-type-system/03-traits) 与 [8.3 OOP 与动态分发](/rust/08-abstractions/03-oop-dispatch)）。
 
 ### 3. 内存布局与 Niche（空位）优化
 

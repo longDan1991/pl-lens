@@ -169,7 +169,7 @@ fn main() {
 
 很多时候我们写通用函数（如 `sort`、`render_one`），写函数时不知道未来调用方会传什么类型，因此依然需要 `Trait` 绑定行为；但**在调用方写下调用的那一行，具体类型在编译期是唯一确定的**。
 
-此时把 `vtable` 带进运行期纯属浪费，Rust 默认走**静态分发（单态化）**（另见 [4.2 泛型与 Trait](/rust/04-type-system/04-generics-traits)）：
+此时把 `vtable` 带进运行期纯属浪费，Rust 默认走**静态分发（单态化）**（另见 [4.2 Rust 类型全景与泛型](/rust/04-type-system/02-types-and-generics) 与 [4.3 Trait 行为契约](/rust/04-type-system/03-traits)）：
 
 ```rust
 trait Draw {

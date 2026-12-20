@@ -41,7 +41,7 @@ enum List {
 2. **转移大块数据时避免栈拷贝**
    如果一个结构体本身在栈上占几 KB，直接 Move 可能产生较大的栈字节拷贝；放进 `Box<LargeStruct>` 后，Move 永远只拷贝 8 字节指针，堆上本体纹丝不动。
 3. **持有动态大小类型（DST）与 Trait 对象**
-   如 `Box<dyn Summary>`（异构集合与动态分发，见 [4.2](/rust/04-type-system/04-generics-traits)）、`Box<str>` / `Box<[T]>`（创建后不再增删，省去 `String`/`Vec` 的 8 字节 `cap` 字段）。
+   如 `Box<dyn Summary>`（异构集合与动态分发，见 [8.3](/rust/08-abstractions/03-oop-dispatch)）、`Box<str>` / `Box<[T]>`（创建后不再增删，省去 `String`/`Vec` 的 8 字节 `cap` 字段）。
 
 ### 为什么常规 `Box<T>` 只要 8 字节，没有 `len` 和 `cap`？
 

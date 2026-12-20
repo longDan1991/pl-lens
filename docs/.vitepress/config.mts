@@ -117,8 +117,9 @@ export default defineConfig({
           text: '4. 类型系统',
           collapsed: false,
           items: [
-            { text: '4.1 类型演进与基础边界', link: '/rust/04-type-system/01-evolution-and-bounds' },
-            { text: '4.2 泛型与 Trait（待拆）', link: '/rust/04-type-system/04-generics-traits' },
+            { text: '4.1 类型演进与类型观', link: '/rust/04-type-system/01-evolution-and-bounds' },
+            { text: '4.2 Rust 类型全景与泛型', link: '/rust/04-type-system/02-types-and-generics' },
+            { text: '4.3 Trait 行为契约', link: '/rust/04-type-system/03-traits' },
             { text: '4.4 类型转换', link: '/rust/04-type-system/04-type-conversions' }
           ]
         },
