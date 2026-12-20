@@ -149,7 +149,7 @@ fn f2() {
 基于这套机制，Rust 提供两种 `panic!` 运行时策略：
 
 - **`unwind`（默认）**：查展开表逐层调 `Drop` 释放资源（关文件、释放锁），最后终止**当前线程**（默认不会杀掉整个进程）。
-  - 副作用：若线程持有 `Mutex` 锁时发生 panic，unwind 会释放锁并将该锁标记为**中毒（`PoisonError`）**（详见 [5.2 共享状态与同步原语](/rust/05-concurrency/02-sync-primitives)），提醒后续线程共享数据可能已撕裂。
+  - 副作用：若线程持有 `Mutex` 锁时发生 panic，unwind 会释放锁并将该锁标记为**中毒（`PoisonError`）**（详见 [6.2 共享状态与同步原语](/rust/06-concurrency/02-sync-primitives)），提醒后续线程共享数据可能已撕裂。
 - **`abort`**：不查展开表、不调任何 `Drop`，直接由 OS 立即终止进程并一次性回收全部内存与句柄。在 `Cargo.toml` 中配置：
 
 ```toml
@@ -170,7 +170,7 @@ panic = "abort"
 
 ## 三、`Result<T, E>` 与 `Option<T>` 基础用法全貌
 
-`Result<T, E>` 与 `Option<T>` 的枚举基础与穷尽匹配已在 [3.2 枚举与匹配](/rust/03-types-and-traits/02-enums) 介绍，本节聚焦日常处理与链式组合子。
+`Result<T, E>` 与 `Option<T>` 的枚举基础与穷尽匹配已在 [3.2 枚举与匹配](/rust/03-data-modeling/02-enums) 介绍，本节聚焦日常处理与链式组合子。
 
 ### 1. 基础分支与早返回：`let ... else`
 
@@ -252,7 +252,7 @@ fn read_port(path: &str) -> Result<u16, AppError> {
 }
 ```
 
-**② 编译器展开后的等价伪代码**（`?` 的自动转换没有任何黑魔法，就是调用 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions) 中的 `From::from`）：
+**② 编译器展开后的等价伪代码**（`?` 的自动转换没有任何黑魔法，就是调用 [4.4 类型转换](/rust/04-type-system/04-type-conversions) 中的 `From::from`）：
 
 ```rust
 fn read_port(path: &str) -> Result<u16, AppError> {
@@ -335,7 +335,7 @@ impl From<io::Error> for ConfigError {
 
 ### 2. `Box<dyn Error>` 在实战中的坑
 
-教程里常用 `Result<T, Box<dyn std::error::Error>>` 做类型擦除，但一进入多线程或 [6.3 Tokio 用法与实战](/rust/06-async/03-tokio-runtime) 中的 `tokio::spawn` 就会直接编译失败：
+教程里常用 `Result<T, Box<dyn std::error::Error>>` 做类型擦除，但一进入多线程或 [7.3 Tokio 用法与实战](/rust/07-async/03-tokio-runtime) 中的 `tokio::spawn` 就会直接编译失败：
 
 - `Box<dyn Error>` 默认**不满足 `Send + Sync`**，无法跨线程或跨 `.await` 传递。
 - 即使补全成 `Box<dyn std::error::Error + Send + Sync + 'static>`，它依然缺少**附加上下文（`.context(...)`）**和**调用栈（Backtrace）**能力，因此生产代码中基本被 `anyhow::Error` 取代。

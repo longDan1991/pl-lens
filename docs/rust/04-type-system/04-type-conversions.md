@@ -17,7 +17,7 @@
 
 ### 1. 无损转换：`From<T>` 与 `Into<U>`
 
-**铁律：永远只实现 `From`，绝不手写 `Into`**——标准库通过 [3.4 覆盖实现（Blanket Impl）](/rust/03-types-and-traits/04-generics-traits#五、覆盖实现-blanket-implementation) 自动为所有 `U: From<T>` 生成 `T: Into<U>`。
+**铁律：永远只实现 `From`，绝不手写 `Into`**——标准库通过 [4.2 覆盖实现（Blanket Impl）](/rust/04-type-system/04-generics-traits#五、覆盖实现-blanket-implementation) 自动为所有 `U: From<T>` 生成 `T: Into<U>`。
 
 ```rust
 struct UserId(u64);
@@ -133,7 +133,7 @@ fn escape_spaces(s: &str) -> Cow<'_, str> {
 
 在赋值、传参、返回等明确知道目标类型的位置，编译器会自动执行以下几类安全的隐式转换：
 
-- **`Deref` 强制转换**：类型实现 `Deref<Target = U>` 时，在明确知道目标类型的**强制转换点**（函数实参、显式类型绑定、返回值、结构体字段）自动链式转换。例如 `&String → &str` 直接将 24B `(ptr, len, cap)` 剥掉 `cap` 投影为 16B `(ptr, len)`，零拷贝零分配（详见 [4.3 智能指针](/rust/04-memory/03-smart-pointers)）。
+- **`Deref` 强制转换**：类型实现 `Deref<Target = U>` 时，在明确知道目标类型的**强制转换点**（函数实参、显式类型绑定、返回值、结构体字段）自动链式转换。例如 `&String → &str` 直接将 24B `(ptr, len, cap)` 剥掉 `cap` 投影为 16B `(ptr, len)`，零拷贝零分配（详见 [5.3 智能指针](/rust/05-memory/03-smart-pointers)）。
 - **定长数组转动态切片（Unsized Coercion）**：`&[T; N] → &[T]`，因此 `fn sum(s: &[i32])` 可以直接接 `&[1, 2, 3]`。
 - **具体类型转 Trait 对象**：`&Post → &dyn Summary`、`Box<Post> → Box<dyn Summary>`。
 - **可变性降级**：`&mut T → &T`（独占可变引用可安全降级为只读共享引用，反之绝对不行）。

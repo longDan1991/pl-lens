@@ -105,69 +105,76 @@ export default defineConfig({
           ]
         },
         {
-          text: '3. 复合类型与抽象',
+          text: '3. 数据建模',
           collapsed: false,
           items: [
-            { text: '3.1 结构体与方法', link: '/rust/03-types-and-traits/01-structs' },
-            { text: '3.2 枚举与匹配', link: '/rust/03-types-and-traits/02-enums' },
-            { text: '3.3 集合与字符串', link: '/rust/03-types-and-traits/03-collections' },
-            { text: '3.4 泛型与 Trait', link: '/rust/03-types-and-traits/04-generics-traits' },
-            { text: '3.5 类型转换', link: '/rust/03-types-and-traits/05-type-conversions' }
+            { text: '3.1 结构体与方法', link: '/rust/03-data-modeling/01-structs' },
+            { text: '3.2 枚举与匹配', link: '/rust/03-data-modeling/02-enums' },
+            { text: '3.3 集合与字符串', link: '/rust/03-data-modeling/03-collections' }
           ]
         },
         {
-          text: '4. 内存管理',
+          text: '4. 类型系统',
           collapsed: false,
           items: [
-            { text: '4.1 所有权与 Drop', link: '/rust/04-memory/01-ownership' },
-            { text: '4.2 借用与切片', link: '/rust/04-memory/02-borrowing' },
-            { text: '4.3 智能指针', link: '/rust/04-memory/03-smart-pointers' },
-            { text: '4.4 生命周期', link: '/rust/04-memory/04-lifetimes' }
+            { text: '4.1 类型演进与基础边界', link: '/rust/04-type-system/01-evolution-and-bounds' },
+            { text: '4.2 泛型与 Trait（待拆）', link: '/rust/04-type-system/04-generics-traits' },
+            { text: '4.4 类型转换', link: '/rust/04-type-system/04-type-conversions' }
           ]
         },
         {
-          text: '5. 多线程',
+          text: '5. 内存管理',
           collapsed: false,
           items: [
-            { text: '5.1 线程模型与通道', link: '/rust/05-concurrency/01-threads' },
-            { text: '5.2 共享状态与同步原语', link: '/rust/05-concurrency/02-sync-primitives' },
-            { text: '5.3 并发常用第三方库', link: '/rust/05-concurrency/03-concurrency-crates' }
+            { text: '5.1 所有权与 Drop', link: '/rust/05-memory/01-ownership' },
+            { text: '5.2 借用与切片', link: '/rust/05-memory/02-borrowing' },
+            { text: '5.3 智能指针', link: '/rust/05-memory/03-smart-pointers' },
+            { text: '5.4 生命周期', link: '/rust/05-memory/04-lifetimes' }
           ]
         },
         {
-          text: '6. 异步',
+          text: '6. 多线程',
           collapsed: false,
           items: [
-            { text: '6.1 异步演进与无栈状态机', link: '/rust/06-async/01-async-model' },
-            { text: '6.2 运行时、Waker 与 Pin', link: '/rust/06-async/02-future-pin' },
-            { text: '6.3 Tokio 用法与实战', link: '/rust/06-async/03-tokio-runtime' }
+            { text: '6.1 线程模型与通道', link: '/rust/06-concurrency/01-threads' },
+            { text: '6.2 共享状态与同步原语', link: '/rust/06-concurrency/02-sync-primitives' },
+            { text: '6.3 并发常用第三方库', link: '/rust/06-concurrency/03-concurrency-crates' }
           ]
         },
         {
-          text: '7. 高阶抽象与表达力',
+          text: '7. 异步',
           collapsed: false,
           items: [
-            { text: '7.1 错误处理与失败建模', link: '/rust/07-abstractions/01-error-handling' },
-            { text: '7.2 闭包与迭代器', link: '/rust/07-abstractions/02-functional' },
-            { text: '7.3 OOP 与动态分发', link: '/rust/07-abstractions/03-oop-dispatch' },
-            { text: '7.4 高级类型与元编程', link: '/rust/07-abstractions/04-advanced-types-macros' }
+            { text: '7.1 异步演进与无栈状态机', link: '/rust/07-async/01-async-model' },
+            { text: '7.2 运行时、Waker 与 Pin', link: '/rust/07-async/02-future-pin' },
+            { text: '7.3 Tokio 用法与实战', link: '/rust/07-async/03-tokio-runtime' }
           ]
         },
         {
-          text: '8. Unsafe 与底层边界',
+          text: '8. 高阶抽象与表达力',
+          collapsed: false,
+          items: [
+            { text: '8.1 错误处理与失败建模', link: '/rust/08-abstractions/01-error-handling' },
+            { text: '8.2 闭包与迭代器', link: '/rust/08-abstractions/02-functional' },
+            { text: '8.3 OOP 与动态分发', link: '/rust/08-abstractions/03-oop-dispatch' },
+            { text: '8.4 宏与元编程', link: '/rust/08-abstractions/04-macros' }
+          ]
+        },
+        {
+          text: '9. Unsafe 与底层边界',
           collapsed: true,
           items: [
-            { text: '8.1 Unsafe、内存边界与 FFI', link: '/rust/08-low-level/01-unsafe-ffi' },
-            { text: '8.2 标准库与编译器边界', link: '/rust/08-low-level/02-std-and-compiler' }
+            { text: '9.1 Unsafe、内存边界与 FFI', link: '/rust/09-low-level/01-unsafe-ffi' },
+            { text: '9.2 标准库与编译器边界', link: '/rust/09-low-level/02-std-and-compiler' }
           ]
         },
         {
-          text: '9. 工程组织与工具箱',
+          text: '10. 工程组织与工具箱',
           collapsed: true,
           items: [
-            { text: '9.1 模块、Crate 与 Workspace', link: '/rust/09-engineering/01-modules-workspace' },
-            { text: '9.2 测试、检查与构建调优', link: '/rust/09-engineering/02-testing-and-build' },
-            { text: '9.3 常用标准库与高频 Crate', link: '/rust/09-engineering/03-std-and-utils' }
+            { text: '10.1 模块、Crate 与 Workspace', link: '/rust/10-engineering/01-modules-workspace' },
+            { text: '10.2 测试、检查与构建调优', link: '/rust/10-engineering/02-testing-and-build' },
+            { text: '10.3 常用标准库与高频 Crate', link: '/rust/10-engineering/03-std-and-utils' }
           ]
         },
         {

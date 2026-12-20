@@ -2,7 +2,7 @@
 
 > **对应原书**：Ch 16.3（Shared-State Concurrency）与 `std::sync` 实战补强
 
-**核心结论**：多线程共享可变状态是 [4.3 智能指针](/rust/04-memory/03-smart-pointers) 正交组合的跨线程延伸——**外层用 `Arc<T>` 管共享所有权，内层用同步原语管安全修改**。而揭开底层真相，**Rust 里的所有锁（`Mutex`、`RwLock`、`OnceLock`）与进程内通道，全都建立在同一套双层底座之上：`Atomic*`（CPU 硬件原子层）+ `futex`（OS 挂起层）**。
+**核心结论**：多线程共享可变状态是 [5.3 智能指针](/rust/05-memory/03-smart-pointers) 正交组合的跨线程延伸——**外层用 `Arc<T>` 管共享所有权，内层用同步原语管安全修改**。而揭开底层真相，**Rust 里的所有锁（`Mutex`、`RwLock`、`OnceLock`）与进程内通道，全都建立在同一套双层底座之上：`Atomic*`（CPU 硬件原子层）+ `futex`（OS 挂起层）**。
 
 ---
 
@@ -141,7 +141,7 @@ let routes = Arc::new(RwLock::new(HashMap::from([("/health", "ok")])));
 2. **状态机更重且有写饥饿风险**：临界区仅几十纳秒时，还没赚回并发读红利就先亏在锁开销上。
 3. **同线程“读升写”直接自死锁**：手里攥着 `read()` 守卫又调 `write()` 会永久卡死。
 
-**选型红线**：默认一律用 `Mutex<T>`；只有**读远多于写 + 单次读耗时较长（微秒～毫秒级）**时才压测换 `RwLock<T>`；读极多写极少的全局配置热更新直接换无锁快照替换 `arc-swap`（见 [5.3](/rust/05-concurrency/03-concurrency-crates)）。
+**选型红线**：默认一律用 `Mutex<T>`；只有**读远多于写 + 单次读耗时较长（微秒～毫秒级）**时才压测换 `RwLock<T>`；读极多写极少的全局配置热更新直接换无锁快照替换 `arc-swap`（见 [6.3](/rust/06-concurrency/03-concurrency-crates)）。
 
 ---
 

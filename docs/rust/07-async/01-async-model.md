@@ -174,4 +174,4 @@ impl Future for HandleFuture {
 > 2. **`epoll` 醒来后，标准库 `core` 里的 `Future` 怎么在不绑定具体运行时的前提下被精准叫醒？**（`Waker` 运行时解耦契约）
 > 3. **状态机跨 `.await` 借用局部变量形成自引用后，怎么防止在 `Pending` 期间搬家导致悬垂？**（`Pin` / `Unpin`）
 >
-> 这正是下一篇 [6.2 运行时发动机、`Waker` 与 `Pin`](/rust/06-async/02-future-pin) 要彻底打通的底层闭环。
+> 这正是下一篇 [7.2 运行时发动机、`Waker` 与 `Pin`](/rust/07-async/02-future-pin) 要彻底打通的底层闭环。

@@ -8,7 +8,7 @@
 
 ## 一、设计哲学：组合优于继承与零成本抽象
 
-1. **二维矩阵的另一半（Expression Problem）**：[3.2](/rust/03-types-and-traits/02-enums) 的 `enum + match` 适合变体封闭的场景；当你需要**开放扩展**——允许未来或下游库不断接入未知新类型，且不修改既有逻辑时，就用 **Trait**。
+1. **二维矩阵的另一半（Expression Problem）**：[3.2](/rust/03-data-modeling/02-enums) 的 `enum + match` 适合变体封闭的场景；当你需要**开放扩展**——允许未来或下游库不断接入未知新类型，且不修改既有逻辑时，就用 **Trait**。
 2. **数据与行为彻底解耦**：Trait 不携带字段，只约定能力。你可以为标准库类型实现自己定义的 Trait，也可以为自定义类型实现标准库 Trait，无需任何继承层级。
 3. **零成本抽象（单态化）**：Rust 的泛型不是运行期类型擦除（装箱/查表），而是在编译期把泛型代码按实际用到的具体类型复制展开——高层泛型写法最终编译出与手写具体类型完全等价的机器码。
 
@@ -107,7 +107,7 @@ fn print_one(item: &dyn Summary) {
 }
 ```
 
-> **没有运行时怎么做到运行期查表？** 动态分发不依赖 GC 或语言运行时——编译器在只读数据段（`.rodata`）为每对 `(具体类型, Trait)` 静态生成函数指针表（vtable），运行期通过 16 字节胖指针 `(data_ptr, vtable_ptr)` 加 CPU 原生间接调用指令完成派发，且不污染 `struct` 本体布局（完整机制详见 [7.3 OOP 与动态分发](/rust/07-abstractions/03-oop-dispatch)）。
+> **没有运行时怎么做到运行期查表？** 动态分发不依赖 GC 或语言运行时——编译器在只读数据段（`.rodata`）为每对 `(具体类型, Trait)` 静态生成函数指针表（vtable），运行期通过 16 字节胖指针 `(data_ptr, vtable_ptr)` 加 CPU 原生间接调用指令完成派发，且不污染 `struct` 本体布局（完整机制详见 [8.3 OOP 与动态分发](/rust/08-abstractions/03-oop-dispatch)）。
 
 ---
 
@@ -328,7 +328,7 @@ map.entry("hits").or_default();
 
 ### 5. 类型转换与借用视图
 
-`From` / `Into`、`TryFrom` / `TryInto`、`AsRef` / `Borrow` 等转换 Trait 体系完整收束在下一篇 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions)。
+`From` / `Into`、`TryFrom` / `TryInto`、`AsRef` / `Borrow` 等转换 Trait 体系完整收束在下一篇 [4.4 类型转换](/rust/04-type-system/04-type-conversions)。
 
 ### 6. 为什么高频 Trait 多用 `#[derive]`？（四层获取机制）
 

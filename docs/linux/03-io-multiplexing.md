@@ -124,4 +124,4 @@ int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struc
 
 ---
 
-> **向上衔接**：内核 `epoll_wait` 醒来后，只负责把这根 OS 线程叫醒并递回就绪的 `Token`，完全不管用户态具体哪一行代码在等。用户态如何接住这个 `Token` 并恢复执行现场，正是 [Rust 6.1 异步演进与无栈状态机](/rust/06-async/01-async-model) 与 [6.2 `Future`、`Waker` 与 `Pin`](/rust/06-async/02-future-pin) 的核心命题。
+> **向上衔接**：内核 `epoll_wait` 醒来后，只负责把这根 OS 线程叫醒并递回就绪的 `Token`，完全不管用户态具体哪一行代码在等。用户态如何接住这个 `Token` 并恢复执行现场，正是 [Rust 7.1 异步演进与无栈状态机](/rust/07-async/01-async-model) 与 [7.2 `Future`、`Waker` 与 `Pin`](/rust/07-async/02-future-pin) 的核心命题。

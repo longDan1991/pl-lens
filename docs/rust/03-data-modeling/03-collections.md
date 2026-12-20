@@ -125,7 +125,7 @@ let ok = &zh[0..3]; // "你"
 
 ### 4. 字符串选型与开发高频写法
 
-- **类型选型**：只读参数默认用 **`&str`**（别写 `&String`）；需拥有/修改用 **`String`**；不再增删的堆字符串用 **`Box<str>`**（省 8 字节 `cap`）；大多只读偶有修改用 **`Cow<'_, str>`**（见 [3.5 类型转换](/rust/03-types-and-traits/05-type-conversions)）；路径参数用 `impl AsRef<Path>`。
+- **类型选型**：只读参数默认用 **`&str`**（别写 `&String`）；需拥有/修改用 **`String`**；不再增删的堆字符串用 **`Box<str>`**（省 8 字节 `cap`）；大多只读偶有修改用 **`Cow<'_, str>`**（见 [4.4 类型转换](/rust/04-type-system/04-type-conversions)）；路径参数用 `impl AsRef<Path>`。
 - **循环拼大字符串（零多余分配）**：预分配 `String::with_capacity(n)`，配合 `push_str` 或 `std::fmt::Write` 的 `write!(&mut buf, ...)`，避免循环里反复 `format!`。
 - **高频零分配切分 API**：
   - `s.split_once(':')`：拆 `key:value` 返回 `Option<(&str, &str)>`，零分配（远优于 `split().collect::<Vec<_>>()`）。

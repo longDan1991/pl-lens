@@ -90,10 +90,10 @@ println!("{s2}");     // OK：只有 s2 负责在作用域末尾 Drop
 1. **组装进容器或结构体**：`users.push(name);`、`User { name, age: 18 }` —— 把堆内存保管权零拷贝移交给容器/结构体。
 2. **函数返回给调用方**：`fn load_cfg() -> Config` —— 函数结束栈帧销毁，堆数据必须 Move 出去才能继续存活。
 3. **跨线程 / 跨任务移交**：`tx.send(req);`、`thread::spawn(move || ...)` —— 零拷贝交接的同时废止原线程访问权，直接消灭数据竞争。
-4. **零拷贝类型变形**：`s.into_bytes()`（`String → Vec<u8>`）、`v.into_boxed_slice()`、Builder 链式调用 —— 接管 `self` 才能原地复用堆缓冲区换壳返回（如 [3.3](/rust/03-types-and-traits/03-collections) 中 `s1 + &s2` 的 `add(mut self, &str)`）。
+4. **零拷贝类型变形**：`s.into_bytes()`（`String → Vec<u8>`）、`v.into_boxed_slice()`、Builder 链式调用 —— 接管 `self` 才能原地复用堆缓冲区换壳返回（如 [3.3](/rust/03-data-modeling/03-collections) 中 `s1 + &s2` 的 `add(mut self, &str)`）。
 5. **消费旧状态 / Type-State**：`UnpaidOrder::pay(self) -> PaidOrder` —— 哪怕结构体 0 字节堆分配，靠 Move 吃掉旧值吐出新类型，即可在编译期杜绝“同一订单重复支付”或“向已关闭连接发包”。
 
-**一句话选型**：临时读/改且调用方还要用 → **借用（`&T`/`&mut T`）**；交出保管权、零拷贝变形或消费状态 → **大胆 Move**；两处都需长期独立副本 → 显式 **`.clone()`**（或用 `Rc`/`Arc` 共享，见 [4.3 智能指针](/rust/04-memory/03-smart-pointers)）。
+**一句话选型**：临时读/改且调用方还要用 → **借用（`&T`/`&mut T`）**；交出保管权、零拷贝变形或消费状态 → **大胆 Move**；两处都需长期独立副本 → 显式 **`.clone()`**（或用 `Rc`/`Arc` 共享，见 [5.3 智能指针](/rust/05-memory/03-smart-pointers)）。
 
 ### 3. `Copy` Marker Trait 与 `Copy × Drop` 四种组合
 
@@ -191,12 +191,12 @@ run_heavy_model(summary);
 极少数底层场景（如 FFI 把所有权交给 C 代码、自定义容器手动控制析构顺序）需要阻止编译器自动运行 `Drop`：
 
 - **`std::mem::ManuallyDrop<T>`**：零开销包装器，跳过自动 `Drop`（后续可在 `unsafe` 中按需手动 `ManuallyDrop::drop` 或 `take`）。
-- **`std::mem::forget(val)`**：消费值但不运行其 `Drop`（安全函数，因为 Rust 认为**内存泄漏是安全的，不构成 UB**——详见 [4.3 智能指针](/rust/04-memory/03-smart-pointers) 的循环引用）。
+- **`std::mem::forget(val)`**：消费值但不运行其 `Drop`（安全函数，因为 Rust 认为**内存泄漏是安全的，不构成 UB**——详见 [5.3 智能指针](/rust/05-memory/03-smart-pointers) 的循环引用）。
 
 ---
 
 ## 五、高频编译报错速查
 
-- **`E0382`（使用已 Move 的值）**：变量赋值、传参或局部移出后继续访问 → 若只需只读/修改，改为传借用 `&T` / `&mut T`（见 [4.2 借用与切片](/rust/04-memory/02-borrowing)）；确需两份独立数据再显式 `.clone()`。
+- **`E0382`（使用已 Move 的值）**：变量赋值、传参或局部移出后继续访问 → 若只需只读/修改，改为传借用 `&T` / `&mut T`（见 [5.2 借用与切片](/rust/05-memory/02-borrowing)）；确需两份独立数据再显式 `.clone()`。
 - **`E0040`（显式调用析构方法 `x.drop()`）**：禁止直接调 `Drop::drop` → 改为调用 `drop(x)`（`std::mem::drop`）。
 - **`E0184`（同时实现 `Copy` 和 `Drop`）**：类型或其字段实现了 `Drop`，不能再派生 `Copy` → 移除 `Copy`，改用 `Clone` 或借用传递。

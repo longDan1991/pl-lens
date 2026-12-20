@@ -1,6 +1,6 @@
 # 4.3 智能指针
 
-> **对应原书**：Ch 15（Smart Pointers：15.1 / 15.2 / 15.4 / 15.5 / 15.6；15.3 `Drop` 已并入 [4.1](/rust/04-memory/01-ownership)）
+> **对应原书**：Ch 15（Smart Pointers：15.1 / 15.2 / 15.4 / 15.5 / 15.6；15.3 `Drop` 已并入 [5.1](/rust/05-memory/01-ownership)）
 
 **核心结论**：普通引用 `&T` 只借用数据，而**智能指针是拥有数据、且通常实现了 `Deref` 与 `Drop` 的结构体**（其实 `String` 和 `Vec<T>` 广义上也是智能指针）。它们是所有权系统的**受控逃生舱**：在编译期静态规则过于保守、无法表达图结构或共享可变状态时，按需将部分检查精准推迟到运行期。
 
@@ -41,7 +41,7 @@ enum List {
 2. **转移大块数据时避免栈拷贝**
    如果一个结构体本身在栈上占几 KB，直接 Move 可能产生较大的栈字节拷贝；放进 `Box<LargeStruct>` 后，Move 永远只拷贝 8 字节指针，堆上本体纹丝不动。
 3. **持有动态大小类型（DST）与 Trait 对象**
-   如 `Box<dyn Summary>`（异构集合与动态分发，见 [3.4](/rust/03-types-and-traits/04-generics-traits)）、`Box<str>` / `Box<[T]>`（创建后不再增删，省去 `String`/`Vec` 的 8 字节 `cap` 字段）。
+   如 `Box<dyn Summary>`（异构集合与动态分发，见 [4.2](/rust/04-type-system/04-generics-traits)）、`Box<str>` / `Box<[T]>`（创建后不再增删，省去 `String`/`Vec` 的 8 字节 `cap` 字段）。
 
 ### 为什么常规 `Box<T>` 只要 8 字节，没有 `len` 和 `cap`？
 

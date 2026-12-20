@@ -2,7 +2,7 @@
 
 > **对应原书**：Ch 17.1, 17.5（Futures & Async Syntax、A Closer Look at the Traits for Async）
 
-**核心结论**：[6.1](/rust/06-async/01-async-model) 展示了编译器如何把 `async fn` 静态翻译成无栈 `enum` 状态机，但状态机本身不会自己运转。要让它在**无 GC、运行时可插拔、绝对内存安全**的前提下跑起来，需要三块严丝合缝的底层机制：**运行时发动机与 Pull 模型（谁来驱动、怎么取消）**、**`Waker`（与具体异步运行时解耦的唤醒契约）**，以及 **`Pin<P>` / `Unpin`（自引用内存锁）**。
+**核心结论**：[7.1](/rust/07-async/01-async-model) 展示了编译器如何把 `async fn` 静态翻译成无栈 `enum` 状态机，但状态机本身不会自己运转。要让它在**无 GC、运行时可插拔、绝对内存安全**的前提下跑起来，需要三块严丝合缝的底层机制：**运行时发动机与 Pull 模型（谁来驱动、怎么取消）**、**`Waker`（与具体异步运行时解耦的唤醒契约）**，以及 **`Pin<P>` / `Unpin`（自引用内存锁）**。
 
 ---
 
@@ -15,7 +15,7 @@
 - **编译器（`rustc`）负责造车**：把 `async fn` 翻译成实现 `Future` 的状态机 `enum`，但车停在 `Start` 状态，不会自己跑；
 - **异步运行时（如 `tokio`、`smol`、`embassy`）负责当司机 + 发动机**：提供启动点火入口、维护就绪任务队列（Executor）、调用 `epoll`/`kqueue` 监听 I/O（Reactor）并管理定时器。
 
-把 [6.1](/rust/06-async/01-async-model) 的状态机和 [Linux 03](/linux/03-io-multiplexing) 的 `epoll_wait` 接起来，就是一个最小运行时的核心循环：
+把 [7.1](/rust/07-async/01-async-model) 的状态机和 [Linux 03](/linux/03-io-multiplexing) 的 `epoll_wait` 接起来，就是一个最小运行时的核心循环：
 
 ```rust
 // 概念伪代码：Ignition（点火）+ Executor（调度）+ Reactor（epoll）完整闭环
@@ -154,4 +154,4 @@ async fn read_header(fd: Fd) {
 
 ---
 
-> 到这里，Rust 异步的全部底层机理（状态机脱糖、运行时发动机、Pull 模型、`Waker` 与 `Pin`）已经彻底闭环。下一篇 [6.3 Tokio 基础用法、异步通道与流](/rust/06-async/03-tokio-runtime) 全部转向真实生产工具箱与实战排雷。
+> 到这里，Rust 异步的全部底层机理（状态机脱糖、运行时发动机、Pull 模型、`Waker` 与 `Pin`）已经彻底闭环。下一篇 [7.3 Tokio 基础用法、异步通道与流](/rust/07-async/03-tokio-runtime) 全部转向真实生产工具箱与实战排雷。

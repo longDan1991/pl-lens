@@ -21,7 +21,7 @@
 
 ## 二、`rayon`：一行代码吃满多核（数据并行）
 
-在 [5.1](/rust/05-concurrency/01-threads) 中，用 `thread::scope` 手写分片求和需要自己算 `chunk_size`、管理句柄；若各分片计算量不均，还容易出现“一核忙死、七核干等”。
+在 [6.1](/rust/06-concurrency/01-threads) 中，用 `thread::scope` 手写分片求和需要自己算 `chunk_size`、管理句柄；若各分片计算量不均，还容易出现“一核忙死、七核干等”。
 
 `rayon` 内置全局 **Work-Stealing（工作窃取）线程池**（默认线程数 = CPU 核数），空闲线程会自动从繁忙线程窃取任务，并把并行计算无缝接入迭代器生态：
 
@@ -121,7 +121,7 @@ if let Some(v) = sessions.get("u_1") {
 
 ## 六、`arc-swap`：读极多、写极少的无锁快照热更新
 
-在 [5.2](/rust/05-concurrency/02-sync-primitives) 中我们看到，`RwLock::read()` 每次都要原子修改内部读者计数，多核高频并发读时会触发严重的缓存行乒乓（Cache Line Bouncing）。
+在 [6.2](/rust/06-concurrency/02-sync-primitives) 中我们看到，`RwLock::read()` 每次都要原子修改内部读者计数，多核高频并发读时会触发严重的缓存行乒乓（Cache Line Bouncing）。
 
 对于**每秒读百万次、几分钟才热更新一次**的全局配置、路由表或黑名单，`arc-swap` 通过**写时整份构造新 `Arc<T>` 并原子切换指针**，让读路径彻底无锁、零共享计数写竞争：
 

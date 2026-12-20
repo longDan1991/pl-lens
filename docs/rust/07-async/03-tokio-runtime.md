@@ -3,7 +3,7 @@
 > **对应原书**：Ch 17.2–17.4、Ch 17.6 + 生产级 [Tokio](https://tokio.rs/) 实战全貌  
 > **官方文档总入口**：[docs.rs/tokio](https://docs.rs/tokio) · [Tokio Official Tutorial](https://tokio.rs/tokio/tutorial) · [GitHub](https://github.com/tokio-rs/tokio)
 
-**核心结论**：[6.1](/rust/06-async/01-async-model) 与 [6.2](/rust/06-async/02-future-pin) 讲透了无栈状态机、运行时发动机与 `Pin` 的底层机理。本篇全部转向生产工具箱：按**启动与定时 → 并发编排与任务派发 → 异步网络/HTTP/文件与阻塞隔离 → 异步通道与同步原语 → 异步流 `Stream` → 取消安全与优雅停机**六步建立 Tokio 实战全貌。
+**核心结论**：[7.1](/rust/07-async/01-async-model) 与 [7.2](/rust/07-async/02-future-pin) 讲透了无栈状态机、运行时发动机与 `Pin` 的底层机理。本篇全部转向生产工具箱：按**启动与定时 → 并发编排与任务派发 → 异步网络/HTTP/文件与阻塞隔离 → 异步通道与同步原语 → 异步流 `Stream` → 取消安全与优雅停机**六步建立 Tokio 实战全貌。
 
 ---
 

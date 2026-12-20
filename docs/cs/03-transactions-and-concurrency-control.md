@@ -1,6 +1,6 @@
 # 03 事务与并发控制
 
-**核心结论**：进程内的双锁转账（如 Rust [5.2](/rust/05-concurrency/02-sync-primitives) 中的 `Account` 互斥锁）本质上就是一个极简版内存事务；而数据库与后端框架里的**事务（Transaction）**，是把进程内锁与 CAS 升级成**跨多行数据、可自动回滚（Atomicity）、能抗断电（Durability）**的完整并发控制体系。
+**核心结论**：进程内的双锁转账（如 Rust [6.2](/rust/06-concurrency/02-sync-primitives) 中的 `Account` 互斥锁）本质上就是一个极简版内存事务；而数据库与后端框架里的**事务（Transaction）**，是把进程内锁与 CAS 升级成**跨多行数据、可自动回滚（Atomicity）、能抗断电（Durability）**的完整并发控制体系。
 
 ---
 

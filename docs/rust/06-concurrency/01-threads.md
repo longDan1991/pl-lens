@@ -81,7 +81,7 @@ let sum: u64 = thread::scope(|s| {
 2. **既然 `chunk` 已经 `move` 进闭包了，为什么换成 `thread::spawn` 还是不行？**
    `chunk` 只是一张指向外层 `data` 的借条，把借条搬进子线程**留不住外层的 `data` 本体**。只有 `thread::scope` 保证“房东 `data` 拆房子前，所有子线程必须退房（自动 `join`）”，编译器才敢放行。
 
-> **选型铁律**：fork-join 短期并行优先 `thread::scope`（数据并行迭代直接用 `rayon`，见 [5.3](/rust/05-concurrency/03-concurrency-crates)）；长期后台守护线程用 `thread::spawn`。
+> **选型铁律**：fork-join 短期并行优先 `thread::scope`（数据并行迭代直接用 `rayon`，见 [6.3](/rust/06-concurrency/03-concurrency-crates)）；长期后台守护线程用 `thread::spawn`。
 
 ---
 
